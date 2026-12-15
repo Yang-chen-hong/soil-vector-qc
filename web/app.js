@@ -4,7 +4,7 @@
 
   var state = { meta: null, result: null, root: "", token: "", tab: 0 };
   var STATUS_TEXT = { pass: "通过", fail: "不通过", warn: "警告", skip: "未执行" };
-  var STATUS_COLOR = { pass: "#16855A", fail: "#BE2C2C", warn: "#B7791F", skip: "#5F6E7B" };
+  var STATUS_COLOR = { pass: "#34D399", fail: "#FB7185", warn: "#FBBF24", skip: "#8FAFC9" };
 
   function $(sel) { return document.querySelector(sel); }
   function $all(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
@@ -186,7 +186,7 @@
     var issues = (r.checks || []).filter(function (c) { return c.status === "fail"; });
     if (!issues.length) issues = (r.checks || []).filter(function (c) { return c.status === "warn"; });
     var issueRows = issues.slice(0, 6).map(function (c) {
-      return [c.code, { text: c.content.slice(0, 22), color: "#BE2C2C" }];
+      return [c.code, { text: c.content.slice(0, 22), color: "#FB7185" }];
     });
     if (!issueRows.length && checked) issueRows = [["—", "未发现不通过或警告项"]];
     rows($("#issueTable tbody"), issueRows);
@@ -198,7 +198,7 @@
       var actual = c.ogr_type || "—";
       var ok = c.ok;
       var stateTxt = ok ? "符合" : (c.present ? "不符" : "缺失");
-      var color = ok ? "" : (c.present ? "#B7791F" : "#BE2C2C");
+      var color = ok ? "" : (c.present ? "#FBBF24" : "#FB7185");
       return [c.code, c.name, c.ptype, shortType(actual), c.length || "—",
               { text: stateTxt, color: color }];
     });
@@ -222,7 +222,7 @@
     var bars = Object.keys(cats).map(function (k) {
       var tot = cats[k][0], ok = cats[k][1];
       return { label: short[k] || k.slice(0, 6), pct: tot ? ok / tot * 100 : 0,
-               color: ok === tot ? "#16855A" : (ok ? "#D96514" : "#BE2C2C"),
+               color: ok === tot ? "#34D399" : (ok ? "#FB923C" : "#FB7185"),
                text: ok + "/" + tot };
     });
     $("#barChart").innerHTML = bars.length ? bars.map(function (b) {
@@ -289,7 +289,7 @@
     ctx.clearRect(0, 0, W, H);
     var polys = r.preview || [];
     if (!polys.length) {
-      ctx.fillStyle = "#5F6E7B"; ctx.font = "13px 'Microsoft YaHei UI'";
+      ctx.fillStyle = "#7FA2BE"; ctx.font = "13px 'Microsoft YaHei UI'";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText("尚未载入矢量数据", W / 2, H / 2);
       return;
@@ -305,7 +305,7 @@
     var scale = Math.min((W - 2 * pad) / dx, (H - 2 * pad) / dy);
     var ox = (W - dx * scale) / 2, oy = (H - dy * scale) / 2;
     function tx(x, y) { return [ox + (x - minx) * scale, H - (oy + (y - miny) * scale)]; }
-    ctx.strokeStyle = "#EAF1F5"; ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(125,177,224,0.10)"; ctx.lineWidth = 1;
     for (var i = 1; i < 6; i++) {
       ctx.beginPath(); ctx.moveTo(W * i / 6, 0); ctx.lineTo(W * i / 6, H); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, H * i / 6); ctx.lineTo(W, H * i / 6); ctx.stroke();
@@ -326,18 +326,18 @@
         ctx.closePath();
       });
       var st = status[idx] || "ok";
-      var style = { ok: ["rgba(10,115,131,0.18)", "#0A7383"],
-                    fail: ["rgba(190,44,44,0.22)", "#BE2C2C"],
-                    warn: ["rgba(217,101,20,0.22)", "#D96514"] }[st] || ["rgba(10,115,131,0.18)", "#0A7383"];
+      var style = { ok: ["rgba(34,211,238,0.16)", "#22D3EE"],
+                    fail: ["rgba(251,113,133,0.20)", "#FB7185"],
+                    warn: ["rgba(251,191,36,0.20)", "#FBBF24"] }[st] || ["rgba(34,211,238,0.16)", "#22D3EE"];
       ctx.fillStyle = style[0]; ctx.fill("evenodd");
       ctx.strokeStyle = style[1]; ctx.lineWidth = 1.2; ctx.stroke();
     });
     // 比例尺
     var pxPerDeg = scale;
     var barPx = 100 / (111320 * 0.8815) * pxPerDeg;
-    ctx.strokeStyle = "#5F6E7B"; ctx.lineWidth = 1;
+    ctx.strokeStyle = "#7FA2BE"; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(W - 20 - barPx, H - 12); ctx.lineTo(W - 20, H - 12); ctx.stroke();
-    ctx.fillStyle = "#5F6E7B"; ctx.font = "11px 'Microsoft YaHei UI'";
+    ctx.fillStyle = "#7FA2BE"; ctx.font = "11px 'Microsoft YaHei UI'";
     ctx.textAlign = "right"; ctx.fillText("100 m", W - 20, H - 18);
   }
 
@@ -345,7 +345,7 @@
   function renderReport(r) {
     var s = r.summary || {};
     var verdict = s.verdict || "—";
-    var color = { "符合要求": "#16855A", "基本符合，需完善": "#B7791F" }[verdict] || "#BE2C2C";
+    var color = { "符合要求": "#34D399", "基本符合，需完善": "#FBBF24" }[verdict] || "#FB7185";
     var score = s.score || 0;
     var C = 515.2;
     var fg = $("#ringFg");
@@ -359,7 +359,7 @@
       p2.className = "pill " + st; p2.textContent = verdict;
     } else {
       fg.style.strokeDashoffset = C;
-      fg.style.stroke = "#B8C6D1";
+      fg.style.stroke = "#5F7D98";
       $("#ringScore").textContent = "—";
       $("#ringVerdict").textContent = "待检查";
       var p3 = $("#verdictPill2");

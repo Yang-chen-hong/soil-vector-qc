@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: soil-vector-qc
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python main.py --host 0.0.0.0 --no-browser --quiet
+    autoDeploy: true
+    envVars:
+      - key: SOILQC_PUBLIC
+        value: "1"
+      - key: SOILQC_MAX_UPLOAD_MB
+        value: "150"
+      - key: SOILQC_JOB_TTL_HOURS
+        value: "6"
+      - key: PYTHON_VERSION
+        value: "3.12.6"

@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+uploads/
+报表输出/
+截图/
+*_shot/
+_launch.*

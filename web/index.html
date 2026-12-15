@@ -1,0 +1,263 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>建设用地土壤环境质量数据质检核验软件</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+
+<!-- 登录 -->
+<div id="login" class="mask">
+  <div class="login-card">
+    <div class="login-title">建设用地土壤环境质量数据质检核验软件</div>
+    <div class="login-sub">国土空间规划“一张图”数据合规核验工作台 · 身份认证</div>
+    <div class="login-form">
+      <label>用户名</label><input id="loginUser" value="admin">
+      <label>密　码</label><input id="loginPwd" type="password" value="soil2025">
+    </div>
+    <button id="loginBtn" class="btn primary big">进入质检工作站</button>
+    <div id="loginMsg" class="login-msg"></div>
+    <div class="login-note">演示账号：admin　密 码：soil2025<br>面向建设用地土壤环境质量数据的报送前自检与合规核验</div>
+    <div class="login-ver" id="loginVer">V1.0 · 本地服务 · 数据不出本机</div>
+  </div>
+</div>
+
+<header>
+  <div class="head-left">
+    <div class="app-title">建设用地土壤环境质量数据质检核验软件<span class="ver-tag" id="verTag">V1.0</span></div>
+    <div class="app-sub">国土空间规划“一张图”数据合规核验工作台 · 要素代码 2080050600 · 图层 JSYDTRHJZL · 字段 16 项</div>
+  </div>
+  <div class="head-right">
+    <div class="user">质检工程师 / admin</div>
+    <div class="meta">V1.0　质检口径：表 5 共 35 项</div>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button class="tab active" data-tab="0">01　数据接入</button>
+  <button class="tab" data-tab="1">02　结构校验</button>
+  <button class="tab" data-tab="2">03　空间校验</button>
+  <button class="tab" data-tab="3">04　质检报告</button>
+  <div class="tabs-right" id="modeTag">离线运行 · 不联网 · 数据不出本机</div>
+</nav>
+
+<main>
+<!-- ============================ 01 数据接入 -->
+<section class="page active" id="page0">
+  <div class="col left">
+    <div class="panel">
+      <div class="panel-head"><span class="pt">报送数据源</span><span class="ph">上传 / 样例</span></div>
+      <input id="pathInput" class="path-input" readonly placeholder="尚未载入报送目录">
+      <input type="file" id="zipInput" accept=".zip,application/zip" hidden>
+      <button class="btn primary" id="btnUpload">上传报送目录（zip）</button>
+      <button class="btn ghost" id="btnPick">选择本机目录</button>
+      <button class="btn navy" id="btnGood">载入合规范例</button>
+      <button class="btn orange" id="btnBad">载入问题范例</button>
+      <button class="btn ghost" id="btnClear">清空当前结果</button>
+      <div class="hint-line" id="uploadHint">把报送目录（含 .gdb 文件夹、.xls、.pdf）打成 .zip 后上传</div>
+      <div class="fill"></div>
+    </div>
+    <div class="panel grow">
+      <div class="panel-head"><span class="pt">报送材料要求</span></div>
+      <div class="req"><div class="req-k">数据表</div><div class="req-v">行政区代码+名称+…数据表.xls</div></div>
+      <div class="req"><div class="req-k">矢量数据</div><div class="req-v">行政区代码+名称+…矢量数据.gdb</div></div>
+      <div class="req"><div class="req-k">其他说明</div><div class="req-v">行政区代码+名称+说明.pdf</div></div>
+      <div class="fill"></div>
+    </div>
+  </div>
+  <div class="col mid">
+    <div class="panel grow">
+      <div class="panel-head"><span class="pt">目录结构与文件清单</span><span class="ph">材料完整性 1101 / 命名 1102 / 格式 1201</span></div>
+      <div class="scroll">
+        <table class="tbl" id="fileTable">
+          <colgroup><col style="width:46%"><col style="width:14%"><col style="width:12%"><col style="width:12%"></colgroup>
+          <thead><tr><th>名称</th><th>类型</th><th>大小</th><th>状态</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><span class="pt">数据概览</span></div>
+      <div class="cards4">
+        <div class="stat"><div class="stat-k">必选图层</div><div class="stat-v"><span id="stLayer">—</span><span class="unit">个</span></div></div>
+        <div class="stat"><div class="stat-k">地块要素</div><div class="stat-v"><span id="stFeature">—</span><span class="unit">个</span></div></div>
+        <div class="stat"><div class="stat-k">属性字段</div><div class="stat-v"><span id="stField">—</span><span class="unit">项</span></div></div>
+        <div class="stat"><div class="stat-k">地块总面积</div><div class="stat-v"><span id="stArea">—</span><span class="unit">万 m²</span></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="col right">
+    <div class="panel grow">
+      <div class="panel-head"><span class="pt">质检结论</span><span class="ph">表 5 全部检查项</span></div>
+      <div class="verdict-row"><span id="verdictPill" class="pill skip">待检查</span><span id="scoreText" class="score">—</span></div>
+      <div class="cards2">
+        <div class="stat"><div class="stat-k">检查项</div><div class="stat-v"><span id="cTotal">—</span><span class="unit">项</span></div></div>
+        <div class="stat"><div class="stat-k">通过</div><div class="stat-v green"><span id="cPass">—</span><span class="unit">项</span></div></div>
+        <div class="stat"><div class="stat-k">警告</div><div class="stat-v amber"><span id="cWarn">—</span><span class="unit">项</span></div></div>
+        <div class="stat"><div class="stat-k">不通过</div><div class="stat-v red"><span id="cFail">—</span><span class="unit">项</span></div></div>
+      </div>
+      <div class="hr"></div>
+      <div class="sub-label">主要问题</div>
+      <div class="scroll fill">
+        <table class="tbl" id="issueTable">
+          <colgroup><col style="width:58px"><col></colgroup>
+          <thead><tr><th>编码</th><th>问题</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 02 结构校验 -->
+<section class="page" id="page1">
+  <div class="col left">
+    <div class="panel">
+      <div class="panel-head"><span class="pt">图层要求</span><span class="ph">表 3 / 表 4</span></div>
+      <div class="kv"><span class="k">图层名称</span><span class="v">建设用地土壤环境质量</span></div>
+      <div class="kv"><span class="k">属性表名</span><span class="v">JSYDTRHJZL</span></div>
+      <div class="kv"><span class="k">几何特征</span><span class="v">面（Polygon）</span></div>
+      <div class="kv"><span class="k">要素代码</span><span class="v">2080050600</span></div>
+      <div class="kv"><span class="k">字段数量</span><span class="v">16（必填 14）</span></div>
+      <div class="hr"></div>
+      <div class="sub-label">要素代码表（表 1）</div>
+      <table class="tbl" id="elementTable">
+        <colgroup><col style="width:48%"><col></colgroup>
+        <thead><tr><th>要素代码</th><th>要素名称</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="hr"></div>
+      <div class="kv"><span class="k">属性值代码表</span><span class="v" id="codeTableCount">5 张 / 26 个取值</span></div>
+      <div class="kv"><span class="k">坐标参考</span><span class="v">EPSG:4490（CGCS2000）</span></div>
+      <div class="kv"><span class="k">面积口径</span><span class="v">椭球面积 / m²</span></div>
+      <div class="fill"></div>
+    </div>
+  </div>
+  <div class="col mid">
+    <div class="panel grow">
+      <div class="panel-head"><span class="pt">字段对照（规范 vs 实际）</span><span class="ph">3201 ~ 3205</span></div>
+      <div class="scroll">
+        <table class="tbl" id="fieldTable">
+          <colgroup><col style="width:22%"><col style="width:26%"><col style="width:12%"><col style="width:12%"><col style="width:10%"><col style="width:10%"></colgroup>
+          <thead><tr><th>字段代码</th><th>字段名称</th><th>规范类型</th><th>实际类型</th><th>长度</th><th>结果</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel chart-panel">
+      <div class="panel-head"><span class="pt">分类通过率</span><span class="ph">按检查分类统计</span></div>
+      <div id="barChart" class="bars"></div>
+    </div>
+  </div>
+  <div class="col right">
+    <div class="panel grow">
+      <div class="panel-head"><span class="pt">结构检查结果</span><span class="ph">3101 ~ 3803</span></div>
+      <div class="scroll">
+        <table class="tbl" id="structTable">
+          <colgroup><col style="width:14%"><col><col style="width:58px"></colgroup>
+          <thead><tr><th>编码</th><th>检查内容</th><th>结果</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 03 空间校验 -->
+<section class="page" id="page2">
+  <div class="col left">
+    <div class="panel">
+      <div class="panel-head"><span class="pt">空间指标</span><span class="ph">2101 / 4101 / 4102 / 4201</span></div>
+      <div class="stat wide"><div class="stat-k">坐标系</div><div class="stat-v"><span id="spCrs">—</span></div></div>
+      <div class="stat wide"><div class="stat-k">层内重叠</div><div class="stat-v red"><span id="spOverlap">—</span><span class="unit">m²</span></div></div>
+      <div class="stat wide"><div class="stat-k">层内缝隙</div><div class="stat-v amber"><span id="spGap">—</span><span class="unit">m²</span></div></div>
+      <div class="stat wide"><div class="stat-k">碎面（&lt;200 m²）</div><div class="stat-v amber"><span id="spSliver">—</span><span class="unit">个</span></div></div>
+      <div class="fill"></div>
+    </div>
+  </div>
+  <div class="col mid">
+    <div class="panel grow">
+      <div class="panel-head"><span class="pt">地块示意图</span><span class="ph">按经纬度等比绘制</span></div>
+      <div class="map-wrap"><canvas id="mapCanvas"></canvas></div>
+      <div class="legend">
+        <span class="dot teal">■</span><span class="lg">合规地块</span>
+        <span class="dot red">■</span><span class="lg">重叠/碎面</span>
+        <span class="dot orange">■</span><span class="lg">越界/缝隙</span>
+        <span class="fill"></span><span id="mapHint" class="ph"></span>
+      </div>
+    </div>
+  </div>
+  <div class="col right">
+    <div class="panel grow">
+      <div class="panel-head"><span class="pt">空间与拓扑检查结果</span><span class="ph">2101 ~ 4201</span></div>
+      <div class="scroll">
+        <table class="tbl" id="spaceTable">
+          <colgroup><col style="width:14%"><col><col style="width:58px"></colgroup>
+          <thead><tr><th>编码</th><th>检查内容</th><th>结果</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div id="spaceExtra" class="hint-line"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 04 质检报告 -->
+<section class="page" id="page3">
+  <div class="col left">
+    <div class="panel grow">
+      <div class="panel-head"><span class="pt">质检结论</span><span class="ph">35 项检查项汇总</span></div>
+      <div class="ring-wrap">
+        <svg viewBox="0 0 200 200" class="ring">
+          <circle cx="100" cy="100" r="82" class="ring-bg"></circle>
+          <circle cx="100" cy="100" r="82" class="ring-fg" id="ringFg"></circle>
+        </svg>
+        <div class="ring-center"><div class="ring-score" id="ringScore">—</div><div class="ring-verdict" id="ringVerdict">待检查</div></div>
+      </div>
+      <div class="center-row"><span id="verdictPill2" class="pill skip">待检查</span></div>
+      <div class="cards2">
+        <div class="stat"><div class="stat-k">通过</div><div class="stat-v green"><span id="rPass">—</span><span class="unit">项</span></div></div>
+        <div class="stat"><div class="stat-k">警告</div><div class="stat-v amber"><span id="rWarn">—</span><span class="unit">项</span></div></div>
+        <div class="stat"><div class="stat-k">不通过</div><div class="stat-v red"><span id="rFail">—</span><span class="unit">项</span></div></div>
+        <div class="stat"><div class="stat-k">未执行</div><div class="stat-v"><span id="rSkip">—</span><span class="unit">项</span></div></div>
+      </div>
+      <div class="fill"></div>
+    </div>
+  </div>
+  <div class="col mid">
+    <div class="panel grow">
+      <div class="panel-head"><span class="pt">检查项清单</span><span class="ph">检查编码 / 检查内容 / 结果</span></div>
+      <div class="scroll">
+        <table class="tbl" id="reportTable">
+          <colgroup><col style="width:8%"><col style="width:14%"><col style="width:34%"><col style="width:9%"><col></colgroup>
+          <thead><tr><th>编码</th><th>检查分类</th><th>检查内容</th><th>结果</th><th>说明</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col right">
+    <div class="panel">
+      <div class="panel-head"><span class="pt">报告导出</span><span class="ph">质检记录与说明文件</span></div>
+      <button class="btn primary" id="btnXlsx">导出质检记录（Excel）</button>
+      <button class="btn navy" id="btnTxt">导出质检报告（TXT）</button>
+      <button class="btn green" id="btnCopy">复制结论摘要</button>
+      <div class="hr"></div>
+      <div class="note">质检记录按检查编码逐项输出，包含检查分类、检查内容、检查对象、检查结果与说明，可直接作为报送材料的“其他说明文件”附件。</div>
+      <div class="fill"></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div id="statusLeft" class="status-left">系统就绪｜等待选择报送目录</div>
+  <div id="statusMid" class="status-mid">数据源：未载入</div>
+  <div id="statusRight" class="status-right"></div>
+</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

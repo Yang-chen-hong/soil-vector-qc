@@ -7,6 +7,21 @@
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="ic-upload" viewBox="0 0 24 24"><path d="M12 16V5"/><path d="M8 9l4-4 4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+  <symbol id="ic-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
+  <symbol id="ic-filecheck" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/><path d="M9 14l2 2 4-4"/></symbol>
+  <symbol id="ic-filewarn" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/><path d="M12 11v4"/><path d="M12 17.5h.01"/></symbol>
+  <symbol id="ic-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/></symbol>
+  <symbol id="ic-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></symbol>
+  <symbol id="ic-sheet" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/><path d="M9 12h6"/><path d="M9 16h6"/></symbol>
+  <symbol id="ic-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/></symbol>
+  <symbol id="ic-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
+  <symbol id="ic-layers" viewBox="0 0 24 24"><path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="M3 12l9 4.5 9-4.5"/></symbol>
+  <symbol id="ic-parcel" viewBox="0 0 24 24"><path d="M4 6l8-3 8 3v12l-8 3-8-3V6Z"/><path d="M4 6l8 3 8-3"/><path d="M12 9v12"/></symbol>
+  <symbol id="ic-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+  <symbol id="ic-ruler" viewBox="0 0 24 24"><path d="M3 17 17 3l4 4L7 21l-4-4Z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></symbol>
+</svg>
 
 <!-- 登录 -->
 <div id="login" class="mask">
@@ -35,7 +50,7 @@
       <label>用户名</label><input id="loginUser" value="admin">
       <label>密　码</label><input id="loginPwd" type="password" value="soil2025">
     </div>
-    <button id="loginBtn" class="btn primary big">进入评估工作站</button>
+    <button id="loginBtn" class="btn primary big"><svg class="bi"><use href="#ic-arrow"/></svg>进入评估工作站</button>
     <div id="loginMsg" class="login-msg"></div>
     <div class="login-note">演示账号：admin　密 码：soil2025<br>面向建设用地土壤环境质量数据的报送前自检与质量评估</div>
     <div class="login-ver" id="loginVer">V1.0 · 本地服务 · 数据不出本机</div>
@@ -85,11 +100,11 @@
       <div class="panel-head"><span class="pt">报送数据源</span><span class="ph">上传 / 样例</span></div>
       <input id="pathInput" class="path-input" readonly placeholder="尚未载入报送目录">
       <input type="file" id="zipInput" accept=".zip,application/zip" hidden>
-      <button class="btn primary" id="btnUpload">上传报送目录（zip）</button>
-      <button class="btn ghost" id="btnPick">选择本机目录</button>
-      <button class="btn navy" id="btnGood">载入合规范例</button>
-      <button class="btn orange" id="btnBad">载入问题范例</button>
-      <button class="btn ghost" id="btnClear">清空当前结果</button>
+      <button class="btn primary" id="btnUpload"><svg class="bi"><use href="#ic-upload"/></svg>上传报送目录（zip）</button>
+      <button class="btn ghost" id="btnPick"><svg class="bi"><use href="#ic-folder"/></svg>选择本机目录</button>
+      <button class="btn navy" id="btnGood"><svg class="bi"><use href="#ic-filecheck"/></svg>载入合规范例</button>
+      <button class="btn orange" id="btnBad"><svg class="bi"><use href="#ic-filewarn"/></svg>载入问题范例</button>
+      <button class="btn ghost" id="btnClear"><svg class="bi"><use href="#ic-trash"/></svg>清空当前结果</button>
       <div class="hint-line" id="uploadHint">把报送目录（含 .gdb 文件夹、.xls、.pdf）打成 .zip 后上传</div>
       <div class="fill"></div>
     </div>
@@ -115,10 +130,10 @@
     <div class="panel">
       <div class="panel-head"><span class="pt">数据概览</span></div>
       <div class="cards4">
-        <div class="stat"><div class="stat-k">必选图层</div><div class="stat-v"><span id="stLayer">—</span><span class="unit">个</span></div></div>
-        <div class="stat"><div class="stat-k">地块要素</div><div class="stat-v"><span id="stFeature">—</span><span class="unit">个</span></div></div>
-        <div class="stat"><div class="stat-k">属性字段</div><div class="stat-v"><span id="stField">—</span><span class="unit">项</span></div></div>
-        <div class="stat"><div class="stat-k">地块总面积</div><div class="stat-v"><span id="stArea">—</span><span class="unit">万 m²</span></div></div>
+        <div class="stat"><svg class="stat-ico"><use href="#ic-layers"/></svg><div class="stat-k">必选图层</div><div class="stat-v"><span id="stLayer">—</span><span class="unit">个</span></div></div>
+        <div class="stat"><svg class="stat-ico"><use href="#ic-parcel"/></svg><div class="stat-k">地块要素</div><div class="stat-v"><span id="stFeature">—</span><span class="unit">个</span></div></div>
+        <div class="stat"><svg class="stat-ico"><use href="#ic-list"/></svg><div class="stat-k">属性字段</div><div class="stat-v"><span id="stField">—</span><span class="unit">项</span></div></div>
+        <div class="stat"><svg class="stat-ico"><use href="#ic-ruler"/></svg><div class="stat-k">地块总面积</div><div class="stat-v"><span id="stArea">—</span><span class="unit">万 m²</span></div></div>
       </div>
     </div>
   </div>
@@ -275,9 +290,9 @@
   <div class="col right">
     <div class="panel">
       <div class="panel-head"><span class="pt">报告导出</span><span class="ph">评估记录与说明文件</span></div>
-      <button class="btn primary" id="btnXlsx">导出评估记录（Excel）</button>
-      <button class="btn navy" id="btnTxt">导出评估报告（TXT）</button>
-      <button class="btn ghost" id="btnCopy">复制结论摘要</button>
+      <button class="btn primary" id="btnXlsx"><svg class="bi"><use href="#ic-sheet"/></svg>导出评估记录（Excel）</button>
+      <button class="btn navy" id="btnTxt"><svg class="bi"><use href="#ic-doc"/></svg>导出评估报告（TXT）</button>
+      <button class="btn ghost" id="btnCopy"><svg class="bi"><use href="#ic-copy"/></svg>复制结论摘要</button>
       <div class="hr"></div>
       <div class="note">评估记录按检查编码逐项输出，包含检查分类、检查内容、检查对象、检查结果与说明，可直接作为报送材料的“其他说明文件”附件。</div>
       <div class="fill"></div>

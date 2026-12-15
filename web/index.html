@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>建设用地土壤环境质量数据质检核验软件</title>
+<title>建设用地土壤环境质量数据质量评估系统</title>
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
@@ -11,15 +11,33 @@
 <!-- 登录 -->
 <div id="login" class="mask">
   <div class="login-card">
-    <div class="login-title">建设用地土壤环境质量数据质检核验软件</div>
-    <div class="login-sub">国土空间规划“一张图”数据合规核验工作台 · 身份认证</div>
+    <div class="login-logo" aria-hidden="true">
+      <svg viewBox="0 0 48 48" width="46" height="46">
+        <defs>
+          <linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#34D399"/>
+          </linearGradient>
+        </defs>
+        <path d="M24 3.5 L42.5 14 V34 L24 44.5 L5.5 34 V14 Z" fill="none" stroke="url(#lg2)" stroke-width="1.7" opacity=".85"/>
+        <path d="M18 11.5 L22 15.5 L28.5 9" fill="none" stroke="#34D399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <g fill="none" stroke="url(#lg2)" stroke-width="1.5" stroke-linecap="round">
+          <path d="M11 24 q 4 -4 8 0 t 8 0 t 8 0"/>
+          <path d="M11 29 q 4 -4 8 0 t 8 0 t 8 0"/>
+          <path d="M11 34 q 4 -4 8 0 t 8 0 t 8 0"/>
+        </g>
+      </svg>
+    </div>
+    <div class="login-kicker">SOIL ENVIRONMENTAL QUALITY · DATA QUALITY ASSESSMENT</div>
+    <div class="login-title">建设用地土壤环境质量数据质量评估系统</div>
+    <div class="login-sub">国土空间规划“一张图”数据质量评估工作台 · 身份认证</div>
+    <div class="login-tags"><span>空间矢量</span><span>属性结构</span><span>代码表</span><span>拓扑关系</span><span>图属一致</span></div>
     <div class="login-form">
       <label>用户名</label><input id="loginUser" value="admin">
       <label>密　码</label><input id="loginPwd" type="password" value="soil2025">
     </div>
-    <button id="loginBtn" class="btn primary big">进入质检工作站</button>
+    <button id="loginBtn" class="btn primary big">进入评估工作站</button>
     <div id="loginMsg" class="login-msg"></div>
-    <div class="login-note">演示账号：admin　密 码：soil2025<br>面向建设用地土壤环境质量数据的报送前自检与合规核验</div>
+    <div class="login-note">演示账号：admin　密 码：soil2025<br>面向建设用地土壤环境质量数据的报送前自检与质量评估</div>
     <div class="login-ver" id="loginVer">V1.0 · 本地服务 · 数据不出本机</div>
   </div>
 </div>
@@ -32,25 +50,30 @@
           <stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#34D399"/>
         </linearGradient>
       </defs>
-      <path d="M24 3.5 L42.5 14 V34 L24 44.5 L5.5 34 V14 Z" fill="none" stroke="url(#lg)" stroke-width="2"/>
-      <path d="M13.5 24.5 L21 32 L35 15.5" fill="none" stroke="url(#lg)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M24 3.5 L42.5 14 V34 L24 44.5 L5.5 34 V14 Z" fill="none" stroke="url(#lg)" stroke-width="1.7" opacity=".85"/>
+      <path d="M18 11.5 L22 15.5 L28.5 9" fill="none" stroke="#34D399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <g fill="none" stroke="url(#lg)" stroke-width="1.5" stroke-linecap="round">
+        <path d="M11 24 q 4 -4 8 0 t 8 0 t 8 0"/>
+        <path d="M11 29 q 4 -4 8 0 t 8 0 t 8 0"/>
+        <path d="M11 34 q 4 -4 8 0 t 8 0 t 8 0"/>
+      </g>
     </svg>
   </div>
   <div class="head-left">
-    <div class="app-title">建设用地土壤环境质量数据质检核验软件<span class="ver-tag" id="verTag">V1.0</span></div>
-    <div class="app-sub">国土空间规划“一张图”数据合规核验工作台 · 要素代码 2080050600 · 图层 JSYDTRHJZL · 字段 16 项</div>
+    <div class="app-title">建设用地土壤环境质量数据质量评估系统<span class="ver-tag" id="verTag">V1.0</span></div>
+    <div class="app-sub">地块空间矢量 · 土壤环境质量 · 地下水质量 · 风险管控与修复 ｜ 数据质量评估工作台 · 要素代码 2080050600 · 字段 16 项</div>
   </div>
   <div class="head-right">
-    <div class="user">质检工程师 / admin</div>
-    <div class="meta">V1.0　质检口径：表 5 共 35 项</div>
+    <div class="user">评估工程师 / admin</div>
+    <div class="meta">V1.0　评估口径：表 5 共 35 项</div>
   </div>
 </header>
 
 <nav class="tabs" id="tabs">
-  <button class="tab active" data-tab="0">01　数据接入</button>
-  <button class="tab" data-tab="1">02　结构校验</button>
-  <button class="tab" data-tab="2">03　空间校验</button>
-  <button class="tab" data-tab="3">04　质检报告</button>
+  <button class="tab active" data-tab="0"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4"/><path d="M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>01　数据接入</button>
+  <button class="tab" data-tab="1"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="M3 12l9 4.5 9-4.5"/><path d="M3 16.5 12 21l9-4.5"/></svg>02　结构校验</button>
+  <button class="tab" data-tab="2"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.4"/></svg>03　空间校验</button>
+  <button class="tab" data-tab="3"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v6c0 4.4 3 7.6 7 9 4-1.4 7-4.6 7-9V6l-7-3Z"/><path d="M9 12l2 2 4-4"/></svg>04　评估报告</button>
   <div class="tabs-right" id="modeTag">离线运行 · 不联网 · 数据不出本机</div>
 </nav>
 
@@ -101,7 +124,7 @@
   </div>
   <div class="col right">
     <div class="panel grow">
-      <div class="panel-head"><span class="pt">质检结论</span><span class="ph">表 5 全部检查项</span></div>
+      <div class="panel-head"><span class="pt">评估结论</span><span class="ph">表 5 全部检查项</span></div>
       <div class="verdict-row"><span id="verdictPill" class="pill skip">待检查</span><span id="scoreText" class="score">—</span></div>
       <div class="cards2">
         <div class="stat"><div class="stat-k">检查项</div><div class="stat-v"><span id="cTotal">—</span><span class="unit">项</span></div></div>
@@ -215,11 +238,11 @@
   </div>
 </section>
 
-<!-- ============================ 04 质检报告 -->
+<!-- ============================ 04 评估报告 -->
 <section class="page" id="page3">
   <div class="col left">
     <div class="panel grow">
-      <div class="panel-head"><span class="pt">质检结论</span><span class="ph">35 项检查项汇总</span></div>
+      <div class="panel-head"><span class="pt">评估结论</span><span class="ph">35 项检查项汇总</span></div>
       <div class="ring-wrap">
         <svg viewBox="0 0 200 200" class="ring">
           <circle cx="100" cy="100" r="82" class="ring-bg"></circle>
@@ -251,12 +274,12 @@
   </div>
   <div class="col right">
     <div class="panel">
-      <div class="panel-head"><span class="pt">报告导出</span><span class="ph">质检记录与说明文件</span></div>
-      <button class="btn primary" id="btnXlsx">导出质检记录（Excel）</button>
-      <button class="btn navy" id="btnTxt">导出质检报告（TXT）</button>
+      <div class="panel-head"><span class="pt">报告导出</span><span class="ph">评估记录与说明文件</span></div>
+      <button class="btn primary" id="btnXlsx">导出评估记录（Excel）</button>
+      <button class="btn navy" id="btnTxt">导出评估报告（TXT）</button>
       <button class="btn green" id="btnCopy">复制结论摘要</button>
       <div class="hr"></div>
-      <div class="note">质检记录按检查编码逐项输出，包含检查分类、检查内容、检查对象、检查结果与说明，可直接作为报送材料的“其他说明文件”附件。</div>
+      <div class="note">评估记录按检查编码逐项输出，包含检查分类、检查内容、检查对象、检查结果与说明，可直接作为报送材料的“其他说明文件”附件。</div>
       <div class="fill"></div>
     </div>
   </div>

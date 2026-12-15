@@ -1,4 +1,4 @@
-/* 建设用地土壤环境质量数据质检核验软件 —— 前端逻辑 */
+/* 建设用地土壤环境质量数据质量评估系统 —— 前端逻辑 */
 (function () {
   "use strict";
 
@@ -83,7 +83,7 @@
       state.root = r.root || root;
       renderAll();
       var s = r.summary || {};
-      setStatus("质检完成：" + s.verdict + "（" + s.score + " 分）", label || r.root.split(/[\\/]/).pop());
+      setStatus("评估完成：" + s.verdict + "（" + s.score + " 分）", label || r.root.split(/[\\/]/).pop());
     }).catch(function (e) {
       setStatus("检查失败：" + e);
     });
@@ -96,7 +96,7 @@
       state.root = r.root;
       renderAll();
       var s = r.summary || {};
-      setStatus("质检完成：" + s.verdict + "（" + s.score + " 分）", r.root.split(/[\\/]/).pop());
+      setStatus("评估完成：" + s.verdict + "（" + s.score + " 分）", r.root.split(/[\\/]/).pop());
     });
   }
 
@@ -107,7 +107,7 @@
     state.result = empty;
     renderAll();
     state.result = null;
-    setStatus("已清空质检结果，报送目录路径与样例文件均保留", "未载入");
+    setStatus("已清空评估结果，报送目录路径与样例文件均保留", "未载入");
   }
 
   // ------------------------------------------------------------ 渲染
@@ -381,7 +381,7 @@
 
   // ------------------------------------------------------------ 导出
   function download(format) {
-    if (!state.root) { setStatus("请先载入报送目录并完成质检"); return; }
+    if (!state.root) { setStatus("请先载入报送目录并完成评估"); return; }
     fetch("/api/export", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ root: state.root, format: format })
@@ -392,7 +392,7 @@
           throw new Error((d && d.error) || "导出失败");
         });
       }
-      var name = "质检记录." + format;
+      var name = "评估记录." + format;
       var cd = resp.headers.get("Content-Disposition") || "";
       var m = /filename\*=UTF-8''([^;]+)/.exec(cd);
       if (m) { try { name = decodeURIComponent(m[1]); } catch (e) { /* 忽略 */ } }
@@ -408,10 +408,10 @@
   }
 
   function copySummary() {
-    if (!state.result || !state.result.checks) { setStatus("请先载入报送目录并完成质检"); return; }
+    if (!state.result || !state.result.checks) { setStatus("请先载入报送目录并完成评估"); return; }
     var s = state.result.summary || {};
-    var text = "建设用地土壤环境质量数据质检核验软件\n报送目录：" + state.root +
-      "\n质检结论：" + s.verdict + "\n合规得分：" + s.score +
+    var text = "建设用地土壤环境质量数据质量评估系统\n报送目录：" + state.root +
+      "\n评估结论：" + s.verdict + "\n质量得分：" + s.score +
       "\n检查项 " + s.total + " 项：通过 " + s.pass + " / 警告 " + s.warn +
       " / 不通过 " + s.fail + " / 未执行 " + s.skip;
     if (navigator.clipboard) {
@@ -431,7 +431,7 @@
         var pick = $("#btnPick");
         if (pick) { pick.style.display = "none"; }
         $("#modeTag").textContent = "在线校验 · 上传文件用于本次检查，定时清理";
-        $("#loginVer").textContent = "V1.0 · 在线质检服务";
+        $("#loginVer").textContent = "V1.0 · 在线评估服务";
         $("#uploadHint").textContent = "把报送目录（含 .gdb 文件夹、.xls、.pdf）打成 .zip 后上传，单包上限 " + m.max_upload_mb + " MB";
       }
     });
@@ -458,7 +458,7 @@
       state.token = r.token || "";
       renderAll();
       var s = r.summary || {};
-      setStatus("质检完成：" + s.verdict + "（" + s.score + " 分）", r.display_root || file.name);
+      setStatus("评估完成：" + s.verdict + "（" + s.score + " 分）", r.display_root || file.name);
     }).catch(function (e) {
       setStatus("上传失败：" + e);
     });

@@ -1,5 +1,5 @@
 ﻿# -*- coding: utf-8 -*-
-"""soilqc.report —— 质检记录与质检报告导出"""
+"""soilqc.report —— 评估记录与评估报告导出"""
 import datetime
 import os
 
@@ -21,7 +21,7 @@ def build_text(result):
     v = result.get("vector") or {}
     t = result.get("table") or {}
     lines = []
-    lines.append("建设用地土壤环境质量数据质检报告")
+    lines.append("建设用地土壤环境质量数据质量评估报告")
     lines.append("=" * 46)
     lines.append("报送目录：%s" % (result.get("root") or "（未选择）"))
     lines.append("检查时间：%s" % _now())
@@ -39,8 +39,8 @@ def build_text(result):
         lines.append("数据表：工作表“%s”，%d 条记录，%d 列" % (t.get("sheet"), t.get("n", 0),
                                                        len(t.get("headers") or [])))
     lines.append("-" * 46)
-    lines.append("质检结论：%s" % s.get("verdict", "未检查"))
-    lines.append("合规得分：%.1f 分（满分 100）" % s.get("score", 0))
+    lines.append("评估结论：%s" % s.get("verdict", "未检查"))
+    lines.append("质量得分：%.1f 分（满分 100）" % s.get("score", 0))
     lines.append(_stat_line(s) if s else "—")
     lines.append("")
 
@@ -96,7 +96,7 @@ def write_workbook(result, path):
 
     wb = Workbook()
     ws = wb.active
-    ws.title = "质检记录"
+    ws.title = "评估记录"
     headers = ["检查编码", "检查分类", "检查项目", "检查内容", "检查对象", "检查结果", "问题数", "说明"]
     ws.append(headers)
     for c in result.get("checks") or []:
@@ -147,8 +147,8 @@ def write_workbook(result, path):
     rows = [
         ("报送目录", result.get("root") or ""),
         ("检查时间", _now()),
-        ("质检结论", s.get("verdict", "")),
-        ("合规得分", s.get("score", 0)),
+        ("评估结论", s.get("verdict", "")),
+        ("质量得分", s.get("score", 0)),
         ("检查项总数", s.get("total", 0)),
         ("通过", s.get("pass", 0)),
         ("警告", s.get("warn", 0)),
@@ -185,4 +185,4 @@ def default_name(result, ext):
     base = os.path.basename(os.path.normpath(root)) if root else "建设用地土壤环境质量"
     base = base.replace("电子数据", "")
     stamp = datetime.datetime.now().strftime("%Y%m%d")
-    return "%s数据质检记录_%s.%s" % (base[:20], stamp, ext)
+    return "%s数据质量评估记录_%s.%s" % (base[:20], stamp, ext)

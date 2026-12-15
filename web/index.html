@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -127,10 +127,10 @@
       <div class="panel-head"><span class="pt">评估结论</span><span class="ph">表 5 全部检查项</span></div>
       <div class="verdict-row"><span id="verdictPill" class="pill skip">待检查</span><span id="scoreText" class="score">—</span></div>
       <div class="cards2">
-        <div class="stat"><div class="stat-k">检查项</div><div class="stat-v"><span id="cTotal">—</span><span class="unit">项</span></div></div>
-        <div class="stat"><div class="stat-k">通过</div><div class="stat-v green"><span id="cPass">—</span><span class="unit">项</span></div></div>
-        <div class="stat"><div class="stat-k">警告</div><div class="stat-v amber"><span id="cWarn">—</span><span class="unit">项</span></div></div>
-        <div class="stat"><div class="stat-k">不通过</div><div class="stat-v red"><span id="cFail">—</span><span class="unit">项</span></div></div>
+        <div class="stat s-info"><div class="stat-k">检查项</div><div class="stat-v"><span id="cTotal">—</span><span class="unit">项</span></div></div>
+        <div class="stat s-pass"><div class="stat-k">通过</div><div class="stat-v green"><span id="cPass">—</span><span class="unit">项</span></div></div>
+        <div class="stat s-warn"><div class="stat-k">警告</div><div class="stat-v amber"><span id="cWarn">—</span><span class="unit">项</span></div></div>
+        <div class="stat s-fail"><div class="stat-k">不通过</div><div class="stat-v red"><span id="cFail">—</span><span class="unit">项</span></div></div>
       </div>
       <div class="hr"></div>
       <div class="sub-label">主要问题</div>
@@ -204,10 +204,10 @@
   <div class="col left">
     <div class="panel">
       <div class="panel-head"><span class="pt">空间指标</span><span class="ph">2101 / 4101 / 4102 / 4201</span></div>
-      <div class="stat wide"><div class="stat-k">坐标系</div><div class="stat-v"><span id="spCrs">—</span></div></div>
-      <div class="stat wide"><div class="stat-k">层内重叠</div><div class="stat-v red"><span id="spOverlap">—</span><span class="unit">m²</span></div></div>
-      <div class="stat wide"><div class="stat-k">层内缝隙</div><div class="stat-v amber"><span id="spGap">—</span><span class="unit">m²</span></div></div>
-      <div class="stat wide"><div class="stat-k">碎面（&lt;200 m²）</div><div class="stat-v amber"><span id="spSliver">—</span><span class="unit">个</span></div></div>
+      <div class="stat wide s-info"><div class="stat-k">坐标系</div><div class="stat-v"><span id="spCrs">—</span></div></div>
+      <div class="stat wide s-fail"><div class="stat-k">层内重叠</div><div class="stat-v red"><span id="spOverlap">—</span><span class="unit">m²</span></div></div>
+      <div class="stat wide s-warn"><div class="stat-k">层内缝隙</div><div class="stat-v amber"><span id="spGap">—</span><span class="unit">m²</span></div></div>
+      <div class="stat wide s-warn"><div class="stat-k">碎面（&lt;200 m²）</div><div class="stat-v amber"><span id="spSliver">—</span><span class="unit">个</span></div></div>
       <div class="fill"></div>
     </div>
   </div>
@@ -216,9 +216,9 @@
       <div class="panel-head"><span class="pt">地块示意图</span><span class="ph">按经纬度等比绘制</span></div>
       <div class="map-wrap"><canvas id="mapCanvas"></canvas></div>
       <div class="legend">
-        <span class="dot teal">■</span><span class="lg">合规地块</span>
+        <span class="dot teal">■</span><span class="lg">正常地块</span>
         <span class="dot red">■</span><span class="lg">重叠/碎面</span>
-        <span class="dot orange">■</span><span class="lg">越界/缝隙</span>
+        <span class="dot orange">■</span><span class="lg">缝隙 / 越界</span>
         <span class="fill"></span><span id="mapHint" class="ph"></span>
       </div>
     </div>
@@ -252,10 +252,10 @@
       </div>
       <div class="center-row"><span id="verdictPill2" class="pill skip">待检查</span></div>
       <div class="cards2">
-        <div class="stat"><div class="stat-k">通过</div><div class="stat-v green"><span id="rPass">—</span><span class="unit">项</span></div></div>
-        <div class="stat"><div class="stat-k">警告</div><div class="stat-v amber"><span id="rWarn">—</span><span class="unit">项</span></div></div>
-        <div class="stat"><div class="stat-k">不通过</div><div class="stat-v red"><span id="rFail">—</span><span class="unit">项</span></div></div>
-        <div class="stat"><div class="stat-k">未执行</div><div class="stat-v"><span id="rSkip">—</span><span class="unit">项</span></div></div>
+        <div class="stat s-pass"><div class="stat-k">通过</div><div class="stat-v green"><span id="rPass">—</span><span class="unit">项</span></div></div>
+        <div class="stat s-warn"><div class="stat-k">警告</div><div class="stat-v amber"><span id="rWarn">—</span><span class="unit">项</span></div></div>
+        <div class="stat s-fail"><div class="stat-k">不通过</div><div class="stat-v red"><span id="rFail">—</span><span class="unit">项</span></div></div>
+        <div class="stat s-info"><div class="stat-k">未执行</div><div class="stat-v"><span id="rSkip">—</span><span class="unit">项</span></div></div>
       </div>
       <div class="fill"></div>
     </div>
@@ -277,7 +277,7 @@
       <div class="panel-head"><span class="pt">报告导出</span><span class="ph">评估记录与说明文件</span></div>
       <button class="btn primary" id="btnXlsx">导出评估记录（Excel）</button>
       <button class="btn navy" id="btnTxt">导出评估报告（TXT）</button>
-      <button class="btn green" id="btnCopy">复制结论摘要</button>
+      <button class="btn ghost" id="btnCopy">复制结论摘要</button>
       <div class="hr"></div>
       <div class="note">评估记录按检查编码逐项输出，包含检查分类、检查内容、检查对象、检查结果与说明，可直接作为报送材料的“其他说明文件”附件。</div>
       <div class="fill"></div>

@@ -4,7 +4,7 @@
 
   var state = { meta: null, result: null, root: "", token: "", tab: 0 };
   var STATUS_TEXT = { pass: "通过", fail: "不通过", warn: "警告", skip: "未执行" };
-  var STATUS_COLOR = { pass: "#34D399", fail: "#FB7185", warn: "#FBBF24", skip: "#8FAFC9" };
+  var STATUS_COLOR = { pass: "#3BA269", fail: "#C2544F", warn: "#C69B3C", skip: "#8FAFC9" };
 
   function $(sel) { return document.querySelector(sel); }
   function $all(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
@@ -81,6 +81,7 @@
       if (r.error) { setStatus(r.error); return; }
       state.result = r;
       state.root = r.root || root;
+      state.token = r.token || "";
       renderAll();
       var s = r.summary || {};
       setStatus("评估完成：" + s.verdict + "（" + s.score + " 分）", label || r.root.split(/[\\/]/).pop());
@@ -94,6 +95,7 @@
       if (r.error) { setStatus(r.error); return; }
       state.result = r;
       state.root = r.root;
+      state.token = r.token || "";
       renderAll();
       var s = r.summary || {};
       setStatus("评估完成：" + s.verdict + "（" + s.score + " 分）", r.root.split(/[\\/]/).pop());
@@ -102,6 +104,7 @@
 
   function clearResult() {
     var last = state.root;
+    state.token = "";
     state.result = null;
     var empty = { root: last, files: [], paths: {}, checks: [] };
     state.result = empty;
@@ -125,6 +128,9 @@
     tbody.innerHTML = list.map(function (cells) {
       return "<tr>" + cells.map(function (c) {
         if (c && typeof c === "object") {
+          if (c.tag) {
+            return '<td><span class="tag ' + c.tag + '">' + esc(c.text) + "</span></td>";
+          }
           return '<td style="color:' + (c.color || "") + '">' + esc(c.text) + "</td>";
         }
         return "<td>" + esc(c) + "</td>";
@@ -145,8 +151,9 @@
 
   // ------------------------------------------------------------ 01 数据接入
   function renderIntake(r) {
-    $("#pathInput").value = shortPath(r.root || "", 44);
-    $("#pathInput").title = r.root || "";
+    var shown = r.display_root || r.root || "";
+    $("#pathInput").value = shortPath(shown, 44);
+    $("#pathInput").title = shown;
     var paths = r.paths || {};
     var seen = {};
     var list = [];
@@ -157,7 +164,8 @@
       else if (paths.table && f.name === paths.table.split(/[\\/]/).pop()) stateTxt = "数据表";
       else if (paths.pdf && f.name === paths.pdf.split(/[\\/]/).pop()) stateTxt = "说明";
       var kindTxt = { dir: "目录", gdb: "GDB 目录", xls: "Excel 表", xlsx: "Excel 表", pdf: "PDF", txt: "文本" }[kind] || (kind || "").toUpperCase();
-      list.push([f.name, kindTxt, fmtSize(f.size), stateTxt]);
+      list.push([f.name, kindTxt, fmtSize(f.size),
+                 stateTxt === "—" ? "—" : { text: stateTxt, tag: "info" }]);
     });
     rows($("#fileTable tbody"), list);
     bindRowSelect("fileTable");
@@ -186,7 +194,7 @@
     var issues = (r.checks || []).filter(function (c) { return c.status === "fail"; });
     if (!issues.length) issues = (r.checks || []).filter(function (c) { return c.status === "warn"; });
     var issueRows = issues.slice(0, 6).map(function (c) {
-      return [c.code, { text: c.content.slice(0, 22), color: "#FB7185" }];
+      return [{ text: c.code, tag: "fail" }, { text: c.content.slice(0, 22) }];
     });
     if (!issueRows.length && checked) issueRows = [["—", "未发现不通过或警告项"]];
     rows($("#issueTable tbody"), issueRows);
@@ -198,13 +206,12 @@
       var actual = c.ogr_type || "—";
       var ok = c.ok;
       var stateTxt = ok ? "符合" : (c.present ? "不符" : "缺失");
-      var color = ok ? "" : (c.present ? "#FBBF24" : "#FB7185");
       return [c.code, c.name, c.ptype, shortType(actual), c.length || "—",
-              { text: stateTxt, color: color }];
+              { text: stateTxt, tag: ok ? "pass" : (c.present ? "warn" : "fail") }];
     });
     if (!list.length) {
       list = (state.meta.spec.fields || []).map(function (f) {
-        return [f.code, f.name, f.type, "—", f.length || "—", { text: "未加载", color: "#5F6E7B" }];
+        return [f.code, f.name, f.type, "—", f.length || "—", { text: "未加载", tag: "skip" }];
       });
     }
     rows($("#fieldTable tbody"), list);
@@ -222,7 +229,7 @@
     var bars = Object.keys(cats).map(function (k) {
       var tot = cats[k][0], ok = cats[k][1];
       return { label: short[k] || k.slice(0, 6), pct: tot ? ok / tot * 100 : 0,
-               color: ok === tot ? "#34D399" : (ok ? "#FB923C" : "#FB7185"),
+               color: ok === tot ? "#3BA269" : (ok ? "#C69B3C" : "#C2544F"),
                text: ok + "/" + tot };
     });
     $("#barChart").innerHTML = bars.length ? bars.map(function (b) {
@@ -235,7 +242,7 @@
     var checkRows = (r.checks || []).filter(function (c) { return c.code[0] === "3"; })
       .map(function (c) {
         return [c.code, c.content.slice(0, 26),
-                { text: STATUS_TEXT[c.status], color: STATUS_COLOR[c.status] }];
+                { text: STATUS_TEXT[c.status], tag: c.status }];
       });
     rows($("#structTable tbody"), checkRows);
     bindRowSelect("structTable");
@@ -262,7 +269,7 @@
     var checkRows = (r.checks || []).filter(function (c) { return "24".indexOf(c.code[0]) >= 0; })
       .map(function (c) {
         return [c.code, c.content.slice(0, 26),
-                { text: STATUS_TEXT[c.status], color: STATUS_COLOR[c.status] }];
+                { text: STATUS_TEXT[c.status], tag: c.status }];
       });
     rows($("#spaceTable tbody"), checkRows);
     bindRowSelect("spaceTable");
@@ -289,7 +296,7 @@
     ctx.clearRect(0, 0, W, H);
     var polys = r.preview || [];
     if (!polys.length) {
-      ctx.fillStyle = "#7FA2BE"; ctx.font = "13px 'Microsoft YaHei UI'";
+      ctx.fillStyle = "#6E8499"; ctx.font = "13px 'Microsoft YaHei UI'";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText("尚未载入矢量数据", W / 2, H / 2);
       return;
@@ -305,7 +312,7 @@
     var scale = Math.min((W - 2 * pad) / dx, (H - 2 * pad) / dy);
     var ox = (W - dx * scale) / 2, oy = (H - dy * scale) / 2;
     function tx(x, y) { return [ox + (x - minx) * scale, H - (oy + (y - miny) * scale)]; }
-    ctx.strokeStyle = "rgba(125,177,224,0.10)"; ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(120,160,200,0.08)"; ctx.lineWidth = 1;
     for (var i = 1; i < 6; i++) {
       ctx.beginPath(); ctx.moveTo(W * i / 6, 0); ctx.lineTo(W * i / 6, H); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, H * i / 6); ctx.lineTo(W, H * i / 6); ctx.stroke();
@@ -326,18 +333,18 @@
         ctx.closePath();
       });
       var st = status[idx] || "ok";
-      var style = { ok: ["rgba(34,211,238,0.16)", "#22D3EE"],
-                    fail: ["rgba(251,113,133,0.20)", "#FB7185"],
-                    warn: ["rgba(251,191,36,0.20)", "#FBBF24"] }[st] || ["rgba(34,211,238,0.16)", "#22D3EE"];
+      var style = { ok: ["rgba(46,155,198,0.18)", "#2E9BC6"],
+                    fail: ["rgba(194,84,79,0.22)", "#C2544F"],
+                    warn: ["rgba(198,155,60,0.20)", "#C69B3C"] }[st] || ["rgba(46,155,198,0.18)", "#2E9BC6"];
       ctx.fillStyle = style[0]; ctx.fill("evenodd");
       ctx.strokeStyle = style[1]; ctx.lineWidth = 1.2; ctx.stroke();
     });
     // 比例尺
     var pxPerDeg = scale;
     var barPx = 100 / (111320 * 0.8815) * pxPerDeg;
-    ctx.strokeStyle = "#7FA2BE"; ctx.lineWidth = 1;
+    ctx.strokeStyle = "#6E8499"; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(W - 20 - barPx, H - 12); ctx.lineTo(W - 20, H - 12); ctx.stroke();
-    ctx.fillStyle = "#7FA2BE"; ctx.font = "11px 'Microsoft YaHei UI'";
+    ctx.fillStyle = "#6E8499"; ctx.font = "11px 'Microsoft YaHei UI'";
     ctx.textAlign = "right"; ctx.fillText("100 m", W - 20, H - 18);
   }
 
@@ -345,7 +352,7 @@
   function renderReport(r) {
     var s = r.summary || {};
     var verdict = s.verdict || "—";
-    var color = { "符合要求": "#34D399", "基本符合，需完善": "#FBBF24" }[verdict] || "#FB7185";
+    var color = { "符合要求": "#3BA269", "基本符合，需完善": "#C69B3C" }[verdict] || "#C2544F";
     var score = s.score || 0;
     var C = 515.2;
     var fg = $("#ringFg");
@@ -359,7 +366,7 @@
       p2.className = "pill " + st; p2.textContent = verdict;
     } else {
       fg.style.strokeDashoffset = C;
-      fg.style.stroke = "#5F7D98";
+      fg.style.stroke = "#36506A";
       $("#ringScore").textContent = "—";
       $("#ringVerdict").textContent = "待检查";
       var p3 = $("#verdictPill2");
@@ -372,7 +379,7 @@
 
     var list = (r.checks || []).map(function (c) {
       return [c.code, c.cat.replace("检查", ""), c.content.slice(0, 28),
-              { text: STATUS_TEXT[c.status], color: STATUS_COLOR[c.status] },
+              { text: STATUS_TEXT[c.status], tag: c.status },
               (c.detail || "").slice(0, 30)];
     });
     rows($("#reportTable tbody"), list);
@@ -381,10 +388,10 @@
 
   // ------------------------------------------------------------ 导出
   function download(format) {
-    if (!state.root) { setStatus("请先载入报送目录并完成评估"); return; }
+    if (!state.token) { setStatus("请先载入报送目录并完成评估"); return; }
     fetch("/api/export", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ root: state.root, format: format })
+      body: JSON.stringify({ token: state.token, format: format })
     }).then(function (resp) {
       var ct = resp.headers.get("Content-Type") || "";
       if (ct.indexOf("application/json") >= 0) {
@@ -410,7 +417,7 @@
   function copySummary() {
     if (!state.result || !state.result.checks) { setStatus("请先载入报送目录并完成评估"); return; }
     var s = state.result.summary || {};
-    var text = "建设用地土壤环境质量数据质量评估系统\n报送目录：" + state.root +
+    var text = "建设用地土壤环境质量数据质量评估系统\n报送目录：" + (state.result.display_root || state.root) +
       "\n评估结论：" + s.verdict + "\n质量得分：" + s.score +
       "\n检查项 " + s.total + " 项：通过 " + s.pass + " / 警告 " + s.warn +
       " / 不通过 " + s.fail + " / 未执行 " + s.skip;

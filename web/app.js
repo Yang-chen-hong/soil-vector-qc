@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var state = { meta: null, result: null, root: "", token: "", tab: 0 };
+  var state = { meta: null, result: null, root: "", token: "", tab: 0, map: { k: 1, x: 0, y: 0, hover: -1, sel: -1, drag: null, _proj: null } };
   var STATUS_TEXT = { pass: "通过", fail: "不通过", warn: "警告", skip: "未执行" };
   var STATUS_COLOR = { pass: "#3BA269", fail: "#C2544F", warn: "#C69B3C", skip: "#8FAFC9" };
 
@@ -277,12 +277,48 @@
       ? "坐标系 " + (v.crs || "—") + "；要素 " + v.features + " 个；椭球面积合计 " +
         ((v.total_area_m2 || 0) / 10000).toFixed(2) + " 万 m²"
       : "";
-    $("#mapHint").textContent = (r.preview || []).length ? (r.preview.length + " 个地块") : "";
-    if (state.tab === 2) drawMap();
+    var preview = r.preview || [];
+    $("#mapHint").textContent = preview.length ? (preview.length + " 个地块") : "";
+
+    // 问题地块清单
+    var issuePolys = [];
+    preview.forEach(function (p, idx) { if ((p.status || "ok") !== "ok") issuePolys.push(idx); });
+    var issueRows;
+    if (!preview.length) {
+      issueRows = [];
+      $("#parcelIssueHint").textContent = "";
+    } else if (!issuePolys.length) {
+      issueRows = [["—", "未发现异常地块", "—"]];
+      $("#parcelIssueHint").textContent = "无异常";
+    } else {
+      $("#parcelIssueHint").textContent = "异常 " + issuePolys.length + " 个";
+      issueRows = issuePolys.map(function (idx) {
+        var p = preview[idx];
+        return [String(p.i + 1).padStart(2, "0"), p.name || "—",
+                { text: (p.issues || []).join("、") || "异常",
+                  tag: p.status === "fail" ? "fail" : "warn" }];
+      });
+    }
+    rows($("#parcelIssueTable tbody"), issueRows);
+    var trs = $all("#parcelIssueTable tbody tr");
+    trs.forEach(function (tr, i) {
+      if (issuePolys.length && i < issuePolys.length) {
+        tr.style.cursor = "pointer";
+        tr.addEventListener("click", function () { selectParcel(issuePolys[i]); });
+      }
+    });
+
+    // 重置地图视图与选中
+    var m = state.map;
+    m.k = 1; m.x = 0; m.y = 0; m.hover = -1; m.sel = -1; m.drag = null; m._proj = null;
+    $("#mapTip").style.display = "none";
+    updateParcelDetail(-1);
+    drawMap();
   }
 
+  function mapPolys() { return ((state.result || {}).preview) || []; }
+
   function drawMap() {
-    var r = state.result || {};
     var canvas = $("#mapCanvas");
     var wrap = canvas.parentElement;
     var rect = wrap.getBoundingClientRect();
@@ -294,59 +330,230 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     var W = rect.width, H = rect.height;
     ctx.clearRect(0, 0, W, H);
-    var polys = r.preview || [];
+    var polys = mapPolys();
+    var m = state.map;
     if (!polys.length) {
       ctx.fillStyle = "#6E8499"; ctx.font = "13px 'Microsoft YaHei UI'";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText("尚未载入矢量数据", W / 2, H / 2);
+      m._proj = null;
       return;
     }
     var minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
     polys.forEach(function (p) {
-      p.outer.forEach(function (pt) {
+      (p.outer || []).forEach(function (pt) {
         if (pt[0] < minx) minx = pt[0]; if (pt[0] > maxx) maxx = pt[0];
         if (pt[1] < miny) miny = pt[1]; if (pt[1] > maxy) maxy = pt[1];
       });
     });
-    var pad = 14, dx = Math.max(maxx - minx, 1e-9), dy = Math.max(maxy - miny, 1e-9);
-    var scale = Math.min((W - 2 * pad) / dx, (H - 2 * pad) / dy);
-    var ox = (W - dx * scale) / 2, oy = (H - dy * scale) / 2;
-    function tx(x, y) { return [ox + (x - minx) * scale, H - (oy + (y - miny) * scale)]; }
-    ctx.strokeStyle = "rgba(120,160,200,0.08)"; ctx.lineWidth = 1;
+    var pad = 26, dx = Math.max(maxx - minx, 1e-9), dy = Math.max(maxy - miny, 1e-9);
+    var base = Math.min((W - 2 * pad) / dx, (H - 2 * pad) / dy);
+    var scale = base * m.k;
+    var cLon = (minx + maxx) / 2, cLat = (miny + maxy) / 2;
+    var tx = W / 2 + m.x, ty = H / 2 + m.y;
+    function txPt(x, y) { return [tx + (x - cLon) * scale, ty - (y - cLat) * scale]; }
+    m._proj = { W: W, H: H, tx: tx, ty: ty, scale: scale, cLon: cLon, cLat: cLat };
+
+    // 底纹网格
+    ctx.strokeStyle = "rgba(120,160,200,0.07)"; ctx.lineWidth = 1;
     for (var i = 1; i < 6; i++) {
       ctx.beginPath(); ctx.moveTo(W * i / 6, 0); ctx.lineTo(W * i / 6, H); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, H * i / 6); ctx.lineTo(W, H * i / 6); ctx.stroke();
     }
-    var status = r.preview_status || [];
+
+    // 地块
     polys.forEach(function (p, idx) {
       ctx.beginPath();
-      p.outer.forEach(function (pt, k) {
-        var q = tx(pt[0], pt[1]);
+      (p.outer || []).forEach(function (pt, k) {
+        var q = txPt(pt[0], pt[1]);
         if (k === 0) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]);
       });
       ctx.closePath();
       (p.holes || []).forEach(function (hole) {
         hole.forEach(function (pt, k) {
-          var q = tx(pt[0], pt[1]);
+          var q = txPt(pt[0], pt[1]);
           if (k === 0) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]);
         });
         ctx.closePath();
       });
-      var st = status[idx] || "ok";
-      var style = { ok: ["rgba(46,155,198,0.18)", "#2E9BC6"],
-                    fail: ["rgba(194,84,79,0.22)", "#C2544F"],
-                    warn: ["rgba(198,155,60,0.20)", "#C69B3C"] }[st] || ["rgba(46,155,198,0.18)", "#2E9BC6"];
-      ctx.fillStyle = style[0]; ctx.fill("evenodd");
-      ctx.strokeStyle = style[1]; ctx.lineWidth = 1.2; ctx.stroke();
+      var st = p.status || "ok";
+      var style = { ok: ["rgba(46,155,198,0.17)", "#2E9BC6"],
+                    fail: ["rgba(194,84,79,0.24)", "#C2544F"],
+                    warn: ["rgba(198,155,60,0.22)", "#C69B3C"] }[st] ||
+                  ["rgba(46,155,198,0.17)", "#2E9BC6"];
+      var sel = idx === m.sel;
+      var hov = idx === m.hover;
+      ctx.fillStyle = sel ? (st === "ok" ? "rgba(46,155,198,0.32)" :
+                            (st === "fail" ? "rgba(194,84,79,0.36)" : "rgba(198,155,60,0.34)")) : style[0];
+      ctx.fill("evenodd");
+      ctx.strokeStyle = style[1];
+      ctx.lineWidth = sel ? 2.4 : (hov ? 1.8 : 1.1);
+      if (sel) ctx.setLineDash([5, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // 地块编号
+      if (polys.length <= 120) {
+        var cx = 0, cy = 0, n = 0;
+        (p.outer || []).forEach(function (pt) { cx += pt[0]; cy += pt[1]; n++; });
+        if (n) {
+          var q = txPt(cx / n, cy / n);
+          ctx.fillStyle = "rgba(200,222,242,0.78)";
+          ctx.font = "10px Consolas, monospace";
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText(String((p.i || 0) + 1).padStart(2, "0"), q[0], q[1]);
+        }
+      }
     });
+
     // 比例尺
-    var pxPerDeg = scale;
-    var barPx = 100 / (111320 * 0.8815) * pxPerDeg;
+    var degPerM = 1 / (111320 * 0.8815);
+    var candidates = [20, 50, 100, 200, 500, 1000, 2000];
+    var barPx = 100 * degPerM * scale, barText = "100 m";
+    for (var ci = 0; ci < candidates.length; ci++) {
+      var px = candidates[ci] * degPerM * scale;
+      if (px >= 40 && px <= 130) { barPx = px; barText = candidates[ci] + " m"; break; }
+    }
     ctx.strokeStyle = "#6E8499"; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(W - 20 - barPx, H - 12); ctx.lineTo(W - 20, H - 12); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(W - 20 - barPx, H - 14); ctx.lineTo(W - 20, H - 14); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(W - 20 - barPx, H - 18); ctx.lineTo(W - 20 - barPx, H - 10); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(W - 20, H - 18); ctx.lineTo(W - 20, H - 10); ctx.stroke();
     ctx.fillStyle = "#6E8499"; ctx.font = "11px 'Microsoft YaHei UI'";
-    ctx.textAlign = "right"; ctx.fillText("100 m", W - 20, H - 18);
+    ctx.textAlign = "right"; ctx.fillText(barText, W - 20, H - 22);
   }
+
+  function pointInRing(x, y, ring) {
+    var inside = false;
+    for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      var xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+      if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+  function pointInPoly(x, y, p) {
+    if (!pointInRing(x, y, p.outer || [])) return false;
+    var holes = p.holes || [];
+    for (var i = 0; i < holes.length; i++) if (pointInRing(x, y, holes[i])) return false;
+    return true;
+  }
+  function hitPoly(lon, lat) {
+    var polys = mapPolys();
+    for (var i = polys.length - 1; i >= 0; i--) if (pointInPoly(lon, lat, polys[i])) return i;
+    return -1;
+  }
+  function codeLabel(table, code) {
+    if (!code) return "—";
+    var spec = (state.meta && state.meta.spec) || {};
+    var list = (spec.code_tables || {})[table] || [];
+    for (var i = 0; i < list.length; i++) if (list[i].code === code) return list[i].name;
+    return code;
+  }
+  function updateParcelDetail(idx) {
+    var el = $("#parcelDetail"), hint = $("#parcelSelHint");
+    var polys = mapPolys();
+    var p = idx >= 0 ? polys[idx] : null;
+    if (!p) {
+      hint.textContent = "点击地图选择";
+      el.innerHTML = '<div class="hint-line">在地图中点击地块，或点击左侧“问题地块”，查看属性与问题。</div>';
+      return;
+    }
+    var stMap = { ok: ["正常", "pass"], fail: ["不合格", "fail"], warn: ["警告", "warn"] };
+    var st = stMap[p.status || "ok"] || stMap.ok;
+    hint.textContent = "编号 " + String((p.i || 0) + 1).padStart(2, "0");
+    var a = p.attrs || {};
+    var rows2 = [
+      ["地块名称", p.name || "—"],
+      ["标识码", p.bsm || "—"],
+      ["地块代码", p.dkdm || "—"],
+      ["行政区", a.xzqmc || "—"],
+      ["图形面积", (p.area != null ? Number(p.area).toFixed(2) : "—") + " m²"],
+      ["地块面积", a.ydmj ? (a.ydmj + " m²") : "—"],
+      ["修复阶段", codeLabel("DKTRWRFXGKHXFJD", a.stage)],
+      ["土壤环境质量", codeLabel("TRHJZL", a.soil)],
+      ["地下水质量", codeLabel("DXSZL", a.gw)],
+      ["状态", st[0], st[1]]
+    ];
+    var html = rows2.map(function (rw) {
+      if (rw.length === 3) {
+        return '<div class="kv"><span class="k">' + rw[0] + '</span><span class="v"><span class="tag ' +
+          rw[2] + '">' + esc(rw[1]) + "</span></span></div>";
+      }
+      return '<div class="kv"><span class="k">' + rw[0] + '</span><span class="v" title="' +
+        esc(rw[1]) + '">' + esc(rw[1]) + "</span></div>";
+    }).join("");
+    if (p.issues && p.issues.length) {
+      html += '<div class="kv"><span class="k">问题</span><span class="v">' +
+        p.issues.map(function (it) {
+          return '<span class="tag ' + (p.status === "fail" ? "fail" : "warn") + '">' + esc(it) + "</span>";
+        }).join(" ") + "</span></div>";
+    }
+    el.innerHTML = html;
+  }
+  function selectParcel(idx) {
+    var m = state.map;
+    m.sel = idx;
+    var trs = $all("#parcelIssueTable tbody tr");
+    trs.forEach(function (tr) { tr.classList.remove("sel"); });
+    if (idx >= 0) {
+      var p = mapPolys()[idx];
+      var label = String((p.i || 0) + 1).padStart(2, "0");
+      trs.forEach(function (tr) {
+        if (tr.cells[0] && tr.cells[0].textContent.trim() === label) tr.classList.add("sel");
+      });
+    }
+    updateParcelDetail(idx);
+    drawMap();
+  }
+  function onMapMove(e) {
+    var m = state.map, canvas = e.currentTarget;
+    var rect = canvas.getBoundingClientRect();
+    var mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    if (m.drag) {
+      m.x = m.drag.mx + (e.clientX - m.drag.sx);
+      m.y = m.drag.my + (e.clientY - m.drag.sy);
+      if (Math.abs(e.clientX - m.drag.sx) + Math.abs(e.clientY - m.drag.sy) > 3) m.drag.moved = true;
+      drawMap();
+      return;
+    }
+    var proj = m._proj;
+    if (!proj) return;
+    var lon = proj.cLon + (mx - proj.tx) / proj.scale;
+    var lat = proj.cLat - (my - proj.ty) / proj.scale;
+    var idx = hitPoly(lon, lat);
+    if (idx !== m.hover) { m.hover = idx; drawMap(); }
+    var tip = $("#mapTip");
+    if (idx >= 0) {
+      var p = mapPolys()[idx];
+      var stMap = { ok: "正常", fail: "不合格", warn: "警告" };
+      tip.innerHTML = '<div class="tip-name">' + esc(p.name || "未命名地块") + "</div>" +
+        '<div class="tip-row">标识码：' + esc(p.bsm || "—") + "</div>" +
+        '<div class="tip-row">面积：' + (p.area != null ? Number(p.area).toFixed(2) : "—") + " m²</div>" +
+        '<div class="tip-row">状态：' + (stMap[p.status || "ok"] || "正常") +
+        ((p.issues && p.issues.length) ? "（" + esc(p.issues.join("、")) + "）" : "") + "</div>";
+      tip.style.display = "block";
+      var left = mx + 14, top = my + 14;
+      if (left + 230 > rect.width) left = mx - 220;
+      if (top + 90 > rect.height) top = my - 78;
+      tip.style.left = Math.max(4, left) + "px";
+      tip.style.top = Math.max(4, top) + "px";
+      canvas.style.cursor = "pointer";
+    } else {
+      tip.style.display = "none";
+      canvas.style.cursor = "default";
+    }
+  }
+  function onMapDown(e) {
+    var m = state.map;
+    if (e.button !== 0) return;
+    m.drag = { sx: e.clientX, sy: e.clientY, mx: m.x, my: m.y, moved: false };
+  }
+  function onMapUp(e) {
+    var m = state.map;
+    if (!m.drag) return;
+    var wasClick = !m.drag.moved;
+    m.drag = null;
+    if (wasClick) selectParcel(m.hover);
+  }
+
 
   // ------------------------------------------------------------ 04 报告
   function renderReport(r) {
@@ -519,6 +726,13 @@
           if (n === "20") selectRow("spaceTable", function (tr) { return tr.cells[0].textContent === "4101"; });
           if (n === "21") selectRow("spaceTable", function (tr) { return tr.cells[0].textContent === "4102"; });
           if (n === "22") selectRow("spaceTable", function (tr) { return tr.cells[0].textContent === "4201"; });
+          if (n === "20" && state.result) {
+            var pv = state.result.preview || [];
+            for (var pi = 0; pi < pv.length; pi++) {
+              if (pv[pi].status && pv[pi].status !== "ok") { selectParcel(pi); break; }
+            }
+          }
+          if (n === "23" && state.result && (state.result.preview || []).length) { selectParcel(0); }
           if (n === "27") selectRow("reportTable", function (tr) { return tr.cells[3].textContent === "不通过"; });
           if (n === "31") selectRow("reportTable", function (tr, i) { return i === 24; });
           if (n === "29") $("#btnXlsx").classList.add("focus");
@@ -557,6 +771,40 @@
     $("#btnCopy").addEventListener("click", copySummary);
     $all(".tab").forEach(function (b, i) {
       b.addEventListener("click", function () { setTab(i); });
+    });
+    var mapCanvas = $("#mapCanvas");
+    mapCanvas.addEventListener("mousemove", onMapMove);
+    mapCanvas.addEventListener("mousedown", onMapDown);
+    window.addEventListener("mouseup", onMapUp);
+    mapCanvas.addEventListener("mouseleave", function () {
+      var m = state.map;
+      if (m.hover !== -1) { m.hover = -1; drawMap(); }
+      var tip = $("#mapTip"); if (tip) tip.style.display = "none";
+      this.style.cursor = "default";
+    });
+    mapCanvas.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      var m = state.map, proj = m._proj;
+      if (!proj) return;
+      var rect = this.getBoundingClientRect();
+      var mx = e.clientX - rect.left, my = e.clientY - rect.top;
+      var factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+      var k2 = Math.max(0.5, Math.min(10, m.k * factor));
+      if (k2 === m.k) return;
+      var f = k2 / m.k;
+      m.x = mx - proj.W / 2 - (mx - proj.W / 2 - m.x) * f;
+      m.y = my - proj.H / 2 - (my - proj.H / 2 - m.y) * f;
+      m.k = k2;
+      drawMap();
+    }, { passive: false });
+    $("#mapZoomIn").addEventListener("click", function () {
+      state.map.k = Math.min(10, state.map.k * 1.25); drawMap();
+    });
+    $("#mapZoomOut").addEventListener("click", function () {
+      state.map.k = Math.max(0.5, state.map.k / 1.25); drawMap();
+    });
+    $("#mapReset").addEventListener("click", function () {
+      state.map.k = 1; state.map.x = 0; state.map.y = 0; drawMap();
     });
     window.addEventListener("resize", function () { if (state.tab === 2) drawMap(); });
 

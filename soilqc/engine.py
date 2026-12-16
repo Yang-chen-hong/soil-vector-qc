@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """soilqc.engine —— 质检引擎
 
 把一次"报送目录"检查拆成 35 个检查项（表 5 的 32 项 + 3 项图属一致性扩展），
@@ -180,7 +180,7 @@ def evaluate(ctx):
 
 
 def _build_preview(st, max_features=400):
-    """把地块轮廓转成界面绘制所需的数据，并按拓扑结果着色。"""
+    """把地块轮廓转成界面绘制所需的数据，并按拓扑结果标注状态与问题。"""
     layer = st.get("layer")
     if layer is None:
         return [], []
@@ -199,18 +199,40 @@ def _build_preview(st, max_features=400):
             if part.geom_type != "Polygon":
                 continue
             rec = layer.records[i] if i < len(layer.records) else {}
+            issues = []
+            if i in overlap:
+                issues.append("重叠")
+            if i in sliver:
+                issues.append("碎面")
+            if i in outside:
+                issues.append("越界")
+            if "重叠" in issues or "碎面" in issues:
+                stv = "fail"
+            elif "越界" in issues:
+                stv = "warn"
+            else:
+                stv = "ok"
             polys.append({
                 "outer": geo_io._ring_coords(part.exterior),
                 "holes": [geo_io._ring_coords(r) for r in part.interiors],
                 "i": i,
                 "name": _s(rec.get("DKMC")),
+                "bsm": _s(rec.get("BSM")),
+                "dkdm": _s(rec.get("DKDM")),
+                "area": round(geo_io.area_m2(g, layer.epsg), 2),
+                "status": stv,
+                "issues": issues,
+                "attrs": {
+                    "xzqmc": _s(rec.get("XZQMC")),
+                    "ydmj": _s(rec.get("YDMJ")),
+                    "stage": _s(rec.get("DKTRWRFXGKHXFJD")),
+                    "soil": _s(rec.get("TRHJZL")),
+                    "gw": _s(rec.get("DXSZL")),
+                    "risk": _s(rec.get("TRWRFXPGQK")),
+                    "list": _s(rec.get("TRWRFXGKHXFMLGLQK")),
+                },
             })
-            if i in overlap or i in sliver:
-                status.append("fail")
-            elif i in outside:
-                status.append("warn")
-            else:
-                status.append("ok")
+            status.append(stv)
             if len(polys) >= max_features:
                 return polys, status
     return polys, status

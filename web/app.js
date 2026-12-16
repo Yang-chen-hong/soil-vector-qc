@@ -63,9 +63,9 @@
       var p = $("#loginPwd").value;
       if (u === "admin" && p === "soil2025") {
         $("#login").classList.add("hide");
-        setStatus("登录成功，等待选择报送目录");
+        setStatus("等待选择报送目录");
       } else {
-        $("#loginMsg").textContent = "用户名或密码不正确，请使用登录页提供的演示账号。";
+        $("#loginMsg").textContent = "用户名或密码不正确。";
       }
     });
     $("#loginPwd").addEventListener("keydown", function (e) {
@@ -110,7 +110,7 @@
     state.result = empty;
     renderAll();
     state.result = null;
-    setStatus("已清空评估结果，报送目录路径与样例文件均保留", "未载入");
+    setStatus("已清空评估结果", "未载入");
   }
 
   // ------------------------------------------------------------ 渲染
@@ -452,8 +452,8 @@
     var polys = mapPolys();
     var p = idx >= 0 ? polys[idx] : null;
     if (!p) {
-      hint.textContent = "点击地图选择";
-      el.innerHTML = '<div class="hint-line">在地图中点击地块，或点击左侧“问题地块”，查看属性与问题。</div>';
+      hint.textContent = "未选择";
+      el.innerHTML = '<div class="hint-line">未选择地块。</div>';
       return;
     }
     var stMap = { ok: ["正常", "pass"], fail: ["不合格", "fail"], warn: ["警告", "warn"] };
@@ -644,8 +644,8 @@
       if (m.public) {
         var pick = $("#btnPick");
         if (pick) { pick.style.display = "none"; }
-        $("#modeTag").textContent = "在线校验 · 上传文件用于本次检查，定时清理";
-        $("#loginVer").textContent = "V1.0 · 在线评估服务";
+        $("#modeTag").textContent = "在线运行";
+        $("#loginVer").textContent = "V1.0";
         $("#uploadHint").textContent = "把报送目录（含 .gdb 文件夹、.xls、.pdf）打成 .zip 后上传，单包上限 " + m.max_upload_mb + " MB";
       }
     });
@@ -695,7 +695,7 @@
     return new Promise(function (resolve) {
       if (n === "01") { resolve(); return; }
       $("#login").classList.add("hide");
-      if (n === "02") { setTab(0); setStatus("系统就绪，等待选择报送目录"); resolve(); return; }
+      if (n === "02") { setTab(0); setStatus("等待选择报送目录"); resolve(); return; }
       var num = parseInt(n, 10);
       setTab(num < 9 ? 0 : (num < 18 ? 1 : (num < 25 ? 2 : 3)));
       var badSet = ["06", "07", "11", "13", "14", "15", "16", "17", "20", "21",
@@ -815,7 +815,7 @@
       $("#login").classList.add("hide");
     }
     loadMeta().then(function () {
-      setStatus("系统就绪，等待选择报送目录");
+      setStatus("等待选择报送目录");
       if (m) scene(m[1]); else { /* 默认显示登录页 */ }
     });
   }

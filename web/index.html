@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -42,18 +42,16 @@
         </g>
       </svg>
     </div>
-    <div class="login-kicker">SOIL ENVIRONMENTAL QUALITY · DATA QUALITY ASSESSMENT</div>
     <div class="login-title">建设用地土壤环境质量数据质量评估系统</div>
-    <div class="login-sub">国土空间规划“一张图”数据质量评估工作台 · 身份认证</div>
-    <div class="login-tags"><span>空间矢量</span><span>属性结构</span><span>代码表</span><span>拓扑关系</span><span>图属一致</span></div>
+    <div class="login-sub">用户登录</div>
     <div class="login-form">
       <label>用户名</label><input id="loginUser" value="admin">
       <label>密　码</label><input id="loginPwd" type="password" value="soil2025">
     </div>
-    <button id="loginBtn" class="btn primary big"><svg class="bi"><use href="#ic-arrow"/></svg>进入评估工作站</button>
+    <button id="loginBtn" class="btn primary big"><svg class="bi"><use href="#ic-arrow"/></svg>登录</button>
     <div id="loginMsg" class="login-msg"></div>
-    <div class="login-note">演示账号：admin　密 码：soil2025<br>面向建设用地土壤环境质量数据的报送前自检与质量评估</div>
-    <div class="login-ver" id="loginVer">V1.0 · 本地服务 · 数据不出本机</div>
+    <div class="login-note">账号：admin　密码：soil2025</div>
+    <div class="login-ver" id="loginVer">V1.0</div>
   </div>
 </div>
 
@@ -76,11 +74,11 @@
   </div>
   <div class="head-left">
     <div class="app-title">建设用地土壤环境质量数据质量评估系统<span class="ver-tag" id="verTag">V1.0</span></div>
-    <div class="app-sub">地块空间矢量 · 土壤环境质量 · 地下水质量 · 风险管控与修复 ｜ 数据质量评估工作台 · 要素代码 2080050600 · 字段 16 项</div>
+    <div class="app-sub">要素代码 2080050600　图层 JSYDTRHJZL　字段 16 项</div>
   </div>
   <div class="head-right">
-    <div class="user">评估工程师 / admin</div>
-    <div class="meta">V1.0　评估口径：表 5 共 35 项</div>
+    <div class="user">用户：admin</div>
+    <div class="meta">V1.0　检查项 35 项</div>
   </div>
 </header>
 
@@ -89,7 +87,7 @@
   <button class="tab" data-tab="1"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="M3 12l9 4.5 9-4.5"/><path d="M3 16.5 12 21l9-4.5"/></svg>02　结构校验</button>
   <button class="tab" data-tab="2"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.4"/></svg>03　空间校验</button>
   <button class="tab" data-tab="3"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v6c0 4.4 3 7.6 7 9 4-1.4 7-4.6 7-9V6l-7-3Z"/><path d="M9 12l2 2 4-4"/></svg>04　评估报告</button>
-  <div class="tabs-right" id="modeTag">离线运行 · 不联网 · 数据不出本机</div>
+  <div class="tabs-right" id="modeTag">本地运行</div>
 </nav>
 
 <main>
@@ -186,7 +184,7 @@
   </div>
   <div class="col mid">
     <div class="panel grow">
-      <div class="panel-head"><span class="pt">字段对照（规范 vs 实际）</span><span class="ph">3201 ~ 3205</span></div>
+      <div class="panel-head"><span class="pt">字段对照</span><span class="ph">3201 ~ 3205</span></div>
       <div class="scroll">
         <table class="tbl" id="fieldTable">
           <colgroup><col style="width:22%"><col style="width:26%"><col style="width:12%"><col style="width:12%"><col style="width:10%"><col style="width:10%"></colgroup>
@@ -237,7 +235,7 @@
   </div>
   <div class="col mid">
     <div class="panel grow">
-      <div class="panel-head"><span class="pt">地块示意图</span><span class="ph">滚轮缩放 · 拖动平移 · 点击地块查看详情</span></div>
+      <div class="panel-head"><span class="pt">地块示意图</span><span class="ph">面要素示意图</span></div>
       <div class="map-wrap">
         <canvas id="mapCanvas"></canvas>
         <div class="map-tip" id="mapTip"></div>
@@ -274,9 +272,9 @@
       <div id="spaceExtra" class="hint-line"></div>
     </div>
     <div class="panel parcel-panel">
-      <div class="panel-head"><span class="pt">地块详情</span><span class="ph" id="parcelSelHint">点击地图选择</span></div>
+      <div class="panel-head"><span class="pt">地块详情</span><span class="ph" id="parcelSelHint">未选择</span></div>
       <div class="parcel-detail" id="parcelDetail">
-        <div class="hint-line">在地图中点击地块，或点击左侧“问题地块”，查看属性与问题。</div>
+        <div class="hint-line">未选择地块。</div>
       </div>
     </div>
   </div>
@@ -306,7 +304,7 @@
   </div>
   <div class="col mid">
     <div class="panel grow">
-      <div class="panel-head"><span class="pt">检查项清单</span><span class="ph">检查编码 / 检查内容 / 结果</span></div>
+      <div class="panel-head"><span class="pt">检查项清单</span><span class="ph">全 35 项</span></div>
       <div class="scroll">
         <table class="tbl" id="reportTable">
           <colgroup><col style="width:8%"><col style="width:14%"><col style="width:34%"><col style="width:9%"><col></colgroup>
@@ -331,7 +329,7 @@
 </main>
 
 <footer>
-  <div id="statusLeft" class="status-left">系统就绪｜等待选择报送目录</div>
+  <div id="statusLeft" class="status-left">等待选择报送目录</div>
   <div id="statusMid" class="status-mid">数据源：未载入</div>
   <div id="statusRight" class="status-right"></div>
 </footer>

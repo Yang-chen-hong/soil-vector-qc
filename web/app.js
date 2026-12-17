@@ -646,7 +646,26 @@
         if (pick) { pick.style.display = "none"; }
         $("#modeTag").textContent = "在线运行";
         $("#loginVer").textContent = "V1.0";
+        var srcHint = $("#srcHint");
+        if (srcHint) { srcHint.textContent = "上传"; }
         $("#uploadHint").textContent = "把报送目录（含 .gdb 文件夹、.xls、.pdf）打成 .zip 后上传，单包上限 " + m.max_upload_mb + " MB";
+      } else {
+        var srcHint2 = $("#srcHint");
+        if (srcHint2) { srcHint2.textContent = "上传 / 样例"; }
+        if (!$("#btnGood") && $("#btnClear")) {
+          var panel = $("#btnClear").parentNode;
+          var good = document.createElement("button");
+          good.className = "btn navy"; good.id = "btnGood";
+          good.innerHTML = '<svg class="bi"><use href="#ic-filecheck"/></svg>载入测试数据（合格）';
+          var bad = document.createElement("button");
+          bad.className = "btn orange"; bad.id = "btnBad";
+          bad.innerHTML = '<svg class="bi"><use href="#ic-filewarn"/></svg>载入测试数据（问题）';
+          var clear = $("#btnClear");
+          panel.insertBefore(bad, clear);
+          panel.insertBefore(good, bad);
+          good.addEventListener("click", function () { loadSample("good"); });
+          bad.addEventListener("click", function () { loadSample("bad"); });
+        }
       }
     });
   }
@@ -763,8 +782,6 @@
         else setStatus(r.error || "已取消选择");
       });
     });
-    $("#btnGood").addEventListener("click", function () { loadSample("good"); });
-    $("#btnBad").addEventListener("click", function () { loadSample("bad"); });
     $("#btnClear").addEventListener("click", clearResult);
     $("#btnXlsx").addEventListener("click", function () { download("xlsx"); });
     $("#btnTxt").addEventListener("click", function () { download("txt"); });

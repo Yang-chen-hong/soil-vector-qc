@@ -13,7 +13,7 @@ SOILQC_PUBLIC=1，此时关闭"选择服务器本机目录"能力，只允许浏
   POST /api/check              检查指定路径（仅本地模式）
   POST /api/load-sample        检查自带样例
   POST /api/upload             上传 .zip 后检查
-  POST /api/export             导出质检记录 / 报告
+  POST /api/export             导出评估记录 / 报告
 """
 import json
 import mimetypes

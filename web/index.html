@@ -45,12 +45,11 @@
     <div class="login-title">建设用地土壤环境质量数据质量评估系统</div>
     <div class="login-sub">用户登录</div>
     <div class="login-form">
-      <label>用户名</label><input id="loginUser" value="admin">
-      <label>密　码</label><input id="loginPwd" type="password" value="soil2025">
+      <label>用户名</label><input id="loginUser" placeholder="请输入用户名" autocomplete="username">
+      <label>密　码</label><input id="loginPwd" type="password" placeholder="请输入密码" autocomplete="current-password">
     </div>
     <button id="loginBtn" class="btn primary big"><svg class="bi"><use href="#ic-arrow"/></svg>登录</button>
     <div id="loginMsg" class="login-msg"></div>
-    <div class="login-note">账号：admin　密码：soil2025</div>
     <div class="login-ver" id="loginVer">V1.0</div>
   </div>
 </div>
@@ -95,13 +94,11 @@
 <section class="page active" id="page0">
   <div class="col left">
     <div class="panel">
-      <div class="panel-head"><span class="pt">报送数据源</span><span class="ph">上传 / 样例</span></div>
+      <div class="panel-head"><span class="pt">报送数据源</span><span class="ph" id="srcHint">上传</span></div>
       <input id="pathInput" class="path-input" readonly placeholder="尚未载入报送目录">
       <input type="file" id="zipInput" accept=".zip,application/zip" hidden>
       <button class="btn primary" id="btnUpload"><svg class="bi"><use href="#ic-upload"/></svg>上传报送目录（zip）</button>
       <button class="btn ghost" id="btnPick"><svg class="bi"><use href="#ic-folder"/></svg>选择本机目录</button>
-      <button class="btn navy" id="btnGood"><svg class="bi"><use href="#ic-filecheck"/></svg>载入合规范例</button>
-      <button class="btn orange" id="btnBad"><svg class="bi"><use href="#ic-filewarn"/></svg>载入问题范例</button>
       <button class="btn ghost" id="btnClear"><svg class="bi"><use href="#ic-trash"/></svg>清空当前结果</button>
       <div class="hint-line" id="uploadHint">把报送目录（含 .gdb 文件夹、.xls、.pdf）打成 .zip 后上传</div>
       <div class="fill"></div>

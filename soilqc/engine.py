@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""soilqc.engine —— 质检引擎
+"""soilqc.engine —— 检查引擎
 
 把一次"报送目录"检查拆成 35 个检查项（表 5 的 32 项 + 3 项图属一致性扩展），
 每项产出 pass / fail / warn / skip 四态与证据行。

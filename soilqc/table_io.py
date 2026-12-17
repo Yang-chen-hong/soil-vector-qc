@@ -93,7 +93,7 @@ def _pack(grid, sheet_name, kind, path):
 
 
 def write_xls(path, headers, rows):
-    """生成 .xls（BIFF8）文件，用于配套样例数据。"""
+    """生成 .xls（BIFF8）文件，用于生成配套数据文件。"""
     import xlwt
     book = xlwt.Workbook(encoding="utf-8")
     sheet = book.add_sheet("建设用地土壤环境质量数据表")

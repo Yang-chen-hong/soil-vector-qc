@@ -322,7 +322,6 @@ svg.ring{width:196px; height:196px; transform:rotate(-90deg);}
 .login-form input:focus{border-color:var(--accent); box-shadow:0 0 0 2px rgba(46,155,198,.15);}
 .login-card .btn.big{width:100%;}
 .login-msg{height:18px; color:#D06C66; font-size:12px; margin-top:6px;}
-.login-note{font-size:11px; color:#7E97AE; line-height:1.8; margin-top:8px;}
 .login-ver{font-size:10.5px; color:#57728A; margin-top:14px; letter-spacing:.5px;}
 
 /* ---------------- 状态栏 */

@@ -25,6 +25,11 @@
   <symbol id="ic-ruler" viewBox="0 0 24 24"><path d="M3 17 17 3l4 4L7 21l-4-4Z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></symbol>
   <symbol id="ic-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
   <symbol id="ic-boundary" viewBox="0 0 24 24"><path d="M4 5v14"/><path d="M4 7h6l3 3h7v9H4"/><path d="M13 7l2-2h5v10"/></symbol>
+  <symbol id="ic-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="ic-history" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v5h5"/><path d="M12 8v4l3 2"/></symbol>
+  <symbol id="ic-download" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></symbol>
+  <symbol id="ic-print" viewBox="0 0 24 24"><path d="M7 9V4h10v5"/><path d="M5 9h14a1 1 0 0 1 1 1v6h-4v4H8v-4H4v-6a1 1 0 0 1 1-1Z"/><path d="M16 12h1"/></symbol>
+  <symbol id="ic-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
 </svg>
 
 <!-- 登录 -->
@@ -55,7 +60,7 @@
     <button id="loginBtn" class="btn primary big"><svg class="bi"><use href="#ic-arrow"/></svg>登录</button>
     <div id="loginMsg" class="login-msg"></div>
     <div class="login-note">初始账号：admin　初始密码：soil2025</div>
-    <div class="login-ver" id="loginVer">V1.0</div>
+    <div class="login-ver" id="loginVer">V1.1</div>
   </div>
 </div>
 
@@ -77,21 +82,26 @@
     </svg>
   </div>
   <div class="head-left">
-    <div class="app-title">建设用地土壤环境质量数据质量评估系统<span class="ver-tag" id="verTag">V1.0</span></div>
-    <div class="app-sub">要素代码 2080050600　图层 JSYDTRHJZL　字段 16 项</div>
+    <div class="app-title">建设用地土壤环境质量数据质量评估系统<span class="ver-tag" id="verTag">V1.1</span></div>
+    <div class="app-sub">土壤环境质量数据 · 报送前自检</div>
+  </div>
+  <div class="head-task" id="headTaskBox">
+    <span class="head-task-label">当前任务</span>
+    <strong id="headTaskName">未开始</strong>
+    <span class="head-task-state" id="headTaskState">等待载入</span>
   </div>
   <div class="head-right">
     <div class="user">用户：admin</div>
-    <div class="meta">V1.0　检查项 35 项</div>
+    <div class="meta"><span id="modeTag">本地运行</span><span class="meta-sep">·</span>V1.1<span class="meta-sep">·</span>检查项 35 项</div>
   </div>
 </header>
 
-<nav class="tabs" id="tabs">
-  <button class="tab active" data-tab="0"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4"/><path d="M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>01　数据接入</button>
-  <button class="tab" data-tab="1"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="M3 12l9 4.5 9-4.5"/><path d="M3 16.5 12 21l9-4.5"/></svg>02　结构校验</button>
-  <button class="tab" data-tab="2"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.4"/></svg>03　空间校验</button>
-  <button class="tab" data-tab="3"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v6c0 4.4 3 7.6 7 9 4-1.4 7-4.6 7-9V6l-7-3Z"/><path d="M9 12l2 2 4-4"/></svg>04　评估报告</button>
-  <div class="tabs-right" id="modeTag">本地运行</div>
+<div class="workspace">
+<nav class="tabs" id="tabs" aria-label="工作区">
+  <button class="tab active" data-tab="0" title="数据接入：报送与任务"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4"/><path d="M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><span class="tab-label">数据接入</span></button>
+  <button class="tab" data-tab="1" title="结构校验：字段与代码"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="M3 12l9 4.5 9-4.5"/><path d="M3 16.5 12 21l9-4.5"/></svg><span class="tab-label">结构校验</span></button>
+  <button class="tab" data-tab="2" title="空间校验：图斑与拓扑"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.4"/></svg><span class="tab-label">空间校验</span></button>
+  <button class="tab" data-tab="3" title="评估报告：得分与导出"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v6c0 4.4 3 7.6 7 9 4-1.4 7-4.6 7-9V6l-7-3Z"/><path d="M9 12l2 2 4-4"/></svg><span class="tab-label">评估报告</span></button>
 </nav>
 
 <main>
@@ -99,29 +109,73 @@
 <section class="page active" id="page0">
   <div class="col left">
     <div class="panel">
-      <div class="panel-head"><span class="pt">报送数据源</span><span class="ph" id="srcHint">上传</span></div>
+      <div class="panel-head"><span class="pt">新建质检任务</span><span class="ph" id="srcHint">上传</span></div>
       <input id="pathInput" class="path-input" readonly placeholder="尚未载入报送目录">
       <input type="file" id="zipInput" accept=".zip,application/zip" hidden>
       <input type="file" id="boundaryInput" accept=".zip,.geojson,.json,application/zip,application/geo+json,application/json" hidden>
       <button class="btn primary" id="btnUpload"><svg class="bi"><use href="#ic-upload"/></svg>上传报送目录（zip）</button>
       <div class="progress" id="uploadProgress" aria-hidden="true"><div class="progress-bar" id="uploadBar"></div></div>
-      <button class="btn ghost" id="btnPick"><svg class="bi"><use href="#ic-folder"/></svg>选择本机目录</button>
-      <button class="btn ghost" id="btnBoundary" disabled><svg class="bi"><use href="#ic-boundary"/></svg>上传行政区界线（可选）</button>
+      <div class="source-actions" id="sourceActions">
+        <button class="btn ghost" id="btnPick"><svg class="bi"><use href="#ic-folder"/></svg>选择本机目录</button>
+        <button class="btn ghost" id="btnBoundary" disabled title="上传行政区界线（可选，支持 zip / GeoJSON）"><svg class="bi"><use href="#ic-boundary"/></svg>上传界线</button>
+        <button class="btn ghost" id="btnClear"><svg class="bi"><use href="#ic-trash"/></svg>清空当前结果</button>
+      </div>
       <div class="hint-line boundary-line" id="boundaryLine">未提供界线时，2201 显示“未执行”</div>
-      <button class="btn ghost" id="btnClear"><svg class="bi"><use href="#ic-trash"/></svg>清空当前结果</button>
-      <div class="hint-line" id="uploadHint">把报送目录（含 .gdb 文件夹、.xls、.pdf）打成 .zip 后上传</div>
-      <div class="fill"></div>
+      <div class="hint-line" id="uploadHint">目录需同时包含 .gdb、数据表和说明 PDF，再打包为 zip。</div>
+      <details class="req-fold">
+        <summary>报送材料要求与判定规则</summary>
+        <div class="req"><div class="req-k">数据表</div><div class="req-v">行政区代码+名称+…数据表.xls</div></div>
+        <div class="req"><div class="req-k">矢量数据</div><div class="req-v">行政区代码+名称+…矢量数据.gdb</div></div>
+        <div class="req"><div class="req-k">其他说明</div><div class="req-v">行政区代码+名称+说明.pdf</div></div>
+        <div class="hr"></div>
+        <div class="note">35 项检查 = 表 5 的 32 项 + 图属一致 3 项<br>得分 =（通过 + 0.5 × 警告）÷ 35 × 100</div>
+      </details>
     </div>
     <div class="panel">
-      <div class="panel-head"><span class="pt">报送材料要求</span></div>
-      <div class="req"><div class="req-k">数据表</div><div class="req-v">行政区代码+名称+…数据表.xls</div></div>
-      <div class="req"><div class="req-k">矢量数据</div><div class="req-v">行政区代码+名称+…矢量数据.gdb</div></div>
-      <div class="req"><div class="req-k">其他说明</div><div class="req-v">行政区代码+名称+说明.pdf</div></div>
-      <div class="hr"></div>
-      <div class="note">35 项检查 = 表 5 的 32 项 + 图属一致 3 项<br>得分 =（通过 + 0.5 × 警告）÷ 35 × 100</div>
+      <div class="panel-head"><span class="pt">快捷操作</span></div>
+      <div class="quick-grid">
+        <button type="button" class="quick-btn" id="btnNewTask" title="上传新的报送目录"><svg class="bi" aria-hidden="true"><use href="#ic-plus"/></svg><span>新建任务</span></button>
+        <button type="button" class="quick-btn" id="btnResumeTask" title="恢复最近一次质检任务"><svg class="bi" aria-hidden="true"><use href="#ic-history"/></svg><span>继续上次</span></button>
+        <button type="button" class="quick-btn" id="btnHistoryReport" title="打开最近一次质检报告"><svg class="bi" aria-hidden="true"><use href="#ic-filecheck"/></svg><span>历史报告</span></button>
+        <button type="button" class="quick-btn" id="btnSpec" title="下载 35 项检查项说明"><svg class="bi" aria-hidden="true"><use href="#ic-download"/></svg><span>规范说明</span></button>
+      </div>
+    </div>
+    <div class="panel grow recent-panel">
+      <div class="panel-head"><span class="pt">最近质检任务</span><span class="ph">本机记录</span></div>
+      <div class="recent-list" id="recentList"><div class="recent-empty">还没有质检记录</div></div>
     </div>
   </div>
   <div class="col mid">
+    <div class="panel task-panel">
+      <div class="panel-head"><span class="pt">当前质检任务</span><span class="ph" id="taskPanelHint">数据接入</span></div>
+      <div class="task-main">
+        <div class="task-main-text">
+          <div class="task-name" id="taskName">未创建质检任务</div>
+          <div class="task-sub" id="taskSub">上传报送目录，系统将自动执行 35 项检查。</div>
+        </div>
+        <span class="pill skip" id="taskPill">未开始</span>
+      </div>
+      <div class="task-meta">
+        <div><span>数据来源</span><b id="taskSource">—</b></div>
+        <div><span>载入时间</span><b id="taskTime">—</b></div>
+        <div><span>文件数量</span><b id="taskFiles">—</b></div>
+        <div><span>规范版本</span><b>V1.1 · 35 项</b></div>
+      </div>
+      <div class="task-line">
+        <span>图层 <b id="stLayer">—</b></span>
+        <span>字段 <b id="stField">—</b></span>
+        <span>总面积 <b id="stArea">—</b> 万 m²</span>
+      </div>
+    </div>
+    <div class="panel overview-panel">
+      <div class="panel-head"><span class="pt">质量概览</span><span class="ph">检查结果</span></div>
+      <div class="cards4 wb-cards">
+        <div class="stat"><svg class="stat-ico"><use href="#ic-filecheck"/></svg><div class="stat-k">检查项</div><div class="stat-v"><span id="stChecks">35</span><span class="unit">项检查规则</span></div></div>
+        <div class="stat"><svg class="stat-ico"><use href="#ic-parcel"/></svg><div class="stat-k">地块数量</div><div class="stat-v"><span id="stFeature">—</span><span class="unit">个空间要素</span></div></div>
+        <div class="stat"><svg class="stat-ico"><use href="#ic-filewarn"/></svg><div class="stat-k">发现问题</div><div class="stat-v"><span id="stIssues">—</span><span class="unit">条问题记录</span></div></div>
+        <div class="stat"><svg class="stat-ico"><use href="#ic-list"/></svg><div class="stat-k">质量得分</div><div class="stat-v"><span id="stScore">—</span><span class="unit">分</span></div></div>
+      </div>
+    </div>
     <div class="panel grow">
       <div class="panel-head"><span class="pt">目录结构与文件清单</span><span class="ph">材料完整性 1101 / 命名 1102 / 格式 1201</span></div>
       <div class="scroll empty file-scroll" id="fileScroll">
@@ -149,15 +203,6 @@
             <li><span class="step-no">03</span><b>查看评估结论</b><small>质量得分、主要问题与报告导出</small></li>
           </ol>
         </div>
-      </div>
-    </div>
-    <div class="panel">
-      <div class="panel-head"><span class="pt">数据概览</span></div>
-      <div class="cards4">
-        <div class="stat"><svg class="stat-ico"><use href="#ic-layers"/></svg><div class="stat-k">必选图层</div><div class="stat-v"><span id="stLayer">—</span><span class="unit">个</span></div></div>
-        <div class="stat"><svg class="stat-ico"><use href="#ic-parcel"/></svg><div class="stat-k">地块要素</div><div class="stat-v"><span id="stFeature">—</span><span class="unit">个</span></div></div>
-        <div class="stat"><svg class="stat-ico"><use href="#ic-list"/></svg><div class="stat-k">属性字段</div><div class="stat-v"><span id="stField">—</span><span class="unit">项</span></div></div>
-        <div class="stat"><svg class="stat-ico"><use href="#ic-ruler"/></svg><div class="stat-k">地块总面积</div><div class="stat-v"><span id="stArea">—</span><span class="unit">万 m²</span></div></div>
       </div>
     </div>
   </div>
@@ -272,7 +317,13 @@
       <div class="stat wide s-warn"><div class="stat-k">碎面（&lt;200 m²）</div><div class="stat-v amber"><span id="spSliver">—</span><span class="unit">个</span></div></div>
     </div>
     <div class="panel grow">
-      <div class="panel-head"><span class="pt">问题地块</span><span class="ph" id="parcelIssueHint"></span></div>
+      <div class="panel-head">
+        <span class="pt">问题地块</span><span class="ph" id="parcelIssueHint"></span>
+        <span class="issue-nav">
+          <button type="button" class="mini-btn issue-step" data-step="-1" title="上一个问题" disabled>‹</button>
+          <button type="button" class="mini-btn issue-step" data-step="1" title="下一个问题" disabled>›</button>
+        </span>
+      </div>
       <div class="scroll">
         <table class="tbl" id="parcelIssueTable">
           <colgroup><col style="width:50px"><col><col style="width:84px"></colgroup>
@@ -285,6 +336,20 @@
   <div class="col mid">
     <div class="panel grow">
       <div class="panel-head"><span class="pt">地块示意图</span><span class="ph">面要素示意图</span></div>
+      <div class="map-toolbar">
+        <div class="layer-toggles" id="mapLayerToggles" aria-label="地块图层">
+          <label class="layer-toggle"><input type="checkbox" id="lyrOk" checked disabled><span>正常</span></label>
+          <label class="layer-toggle"><input type="checkbox" id="lyrWarn" checked disabled><span>警告</span></label>
+          <label class="layer-toggle"><input type="checkbox" id="lyrFail" checked disabled><span>不通过</span></label>
+        </div>
+        <select id="mapMode" class="map-select" disabled title="地图显示范围">
+          <option value="all">全部地块</option>
+          <option value="issues">只看问题地块</option>
+          <option value="selected">只看选中地块</option>
+        </select>
+        <span class="fill"></span>
+        <span class="ph" id="mapLayerHint"></span>
+      </div>
       <div class="map-wrap">
         <canvas id="mapCanvas"></canvas>
         <div class="map-empty" id="mapEmpty">
@@ -301,6 +366,7 @@
           </div>
         </div>
         <div class="map-tip" id="mapTip"></div>
+        <div class="map-coords" id="mapCoords">—</div>
         <div class="map-tools">
           <button class="map-btn" id="mapZoomIn" title="放大">＋</button>
           <button class="map-btn" id="mapZoomOut" title="缩小">－</button>
@@ -322,6 +388,18 @@
     </div>
   </div>
   <div class="col right">
+    <div class="panel parcel-panel">
+      <div class="panel-head">
+        <span class="pt">地块详情</span><span class="ph" id="parcelSelHint">未选择</span>
+        <span class="issue-nav">
+          <button type="button" class="mini-btn issue-step" data-step="-1" title="上一个问题" disabled>‹</button>
+          <button type="button" class="mini-btn issue-step" data-step="1" title="下一个问题" disabled>›</button>
+        </span>
+      </div>
+      <div class="parcel-detail" id="parcelDetail">
+        <div class="hint-line">未选择地块。</div>
+      </div>
+    </div>
     <div class="panel grow">
       <div class="panel-head"><span class="pt">空间与拓扑检查结果</span><span class="ph">2101 ~ 4201</span></div>
       <div class="scroll">
@@ -332,12 +410,6 @@
         </table>
       </div>
       <div id="spaceExtra" class="hint-line"></div>
-    </div>
-    <div class="panel parcel-panel">
-      <div class="panel-head"><span class="pt">地块详情</span><span class="ph" id="parcelSelHint">未选择</span></div>
-      <div class="parcel-detail" id="parcelDetail">
-        <div class="hint-line">未选择地块。</div>
-      </div>
     </div>
   </div>
 </section>
@@ -361,6 +433,11 @@
         <div class="stat s-fail"><div class="stat-k">不通过</div><div class="stat-v red"><span id="rFail">—</span><span class="unit">项</span></div></div>
         <div class="stat s-info"><div class="stat-k">未执行</div><div class="stat-v"><span id="rSkip">—</span><span class="unit">项</span></div></div>
       </div>
+      <div class="report-meta">
+        <div><span>空间要素</span><b id="reportFeatures">—</b></div>
+        <div><span>文件数量</span><b id="reportFiles">—</b></div>
+        <div><span>检查时间</span><b id="reportTime">—</b></div>
+      </div>
       <div class="fill"></div>
       <div class="rule-box">
         <div class="rule-box-title">质量得分</div>
@@ -370,6 +447,19 @@
     </div>
   </div>
   <div class="col mid">
+    <div class="panel report-analysis">
+      <div class="panel-head"><span class="pt">质量问题分析</span><span class="ph">按检查分类统计</span></div>
+      <div class="analysis-grid">
+        <div class="analysis-col">
+          <div class="mini-label">分类通过率</div>
+          <div id="reportBars" class="bars compact"></div>
+        </div>
+        <div class="analysis-col">
+          <div class="mini-label">问题集中度</div>
+          <div id="reportRank" class="rank-list"></div>
+        </div>
+      </div>
+    </div>
     <div class="panel grow">
       <div class="panel-head"><span class="pt">检查项清单</span><span class="ph" id="reportCount">全 35 项</span></div>
       <div class="filter-bar" id="reportFilter">
@@ -411,21 +501,36 @@
     <div class="panel">
       <div class="panel-head"><span class="pt">报告导出</span><span class="ph">评估记录与说明文件</span></div>
       <button class="btn primary" id="btnXlsx"><svg class="bi"><use href="#ic-sheet"/></svg>导出评估记录（Excel）</button>
-      <button class="btn navy" id="btnTxt"><svg class="bi"><use href="#ic-doc"/></svg>导出评估报告（TXT）</button>
+      <button class="btn navy" id="btnFormal"><svg class="bi"><use href="#ic-print"/></svg>导出正式报告（打印 / PDF）</button>
+      <button class="btn ghost" id="btnGeojson"><svg class="bi"><use href="#ic-target"/></svg>导出问题地块（GeoJSON）</button>
+      <button class="btn ghost" id="btnTxt"><svg class="bi"><use href="#ic-doc"/></svg>导出评估报告（TXT）</button>
       <button class="btn ghost" id="btnCopy"><svg class="bi"><use href="#ic-copy"/></svg>复制结论摘要</button>
       <div class="hr"></div>
-      <div class="note">评估记录按检查编码逐项输出，包含检查分类、检查内容、检查对象、检查结果与说明，可直接作为报送材料的“其他说明文件”附件。</div>
+      <div class="note">正式报告按行政技术报告版式生成，可在打印对话框中保存为 PDF；问题地块 GeoJSON 用于在 GIS 软件中定位复核。</div>
       <div class="fill"></div>
     </div>
   </div>
 </section>
 </main>
+</div>
 
 <footer>
   <div id="statusLeft" class="status-left">等待选择报送目录</div>
   <div id="statusMid" class="status-mid">数据源：未载入</div>
   <div id="statusRight" class="status-right"></div>
 </footer>
+
+<div id="reportModal" class="report-modal hide" role="dialog" aria-modal="true" aria-label="正式评估报告">
+  <div class="report-sheet-wrap">
+    <div class="report-toolbar">
+      <strong>正式评估报告</strong>
+      <span class="fill"></span>
+      <button type="button" class="btn primary" id="btnPrintReport"><svg class="bi"><use href="#ic-print"/></svg>打印 / 保存为 PDF</button>
+      <button type="button" class="btn ghost" id="btnCloseReport">关闭</button>
+    </div>
+    <div id="formalReport" class="formal-report"></div>
+  </div>
+</div>
 
 <script src="/static/app.js"></script>
 </body>

@@ -192,6 +192,7 @@ def _build_preview(st, max_features=400):
     overlap = st.get("overlap_idx") or set()
     sliver = st.get("sliver_idx") or set()
     outside = st.get("outside_idx") or set()
+    outside_ratio = st.get("outside_ratio") or {}
     polys, status = [], []
     for i, g in enumerate(layer.geoms):
         if g is None:
@@ -225,6 +226,7 @@ def _build_preview(st, max_features=400):
                 "bsm": _s(rec.get("BSM")),
                 "dkdm": _s(rec.get("DKDM")),
                 "area": round(geo_io.area_m2(g, layer.epsg), 2),
+                "outside_ratio": round(float(outside_ratio.get(i, 0)), 6) if i in outside else None,
                 "status": stv,
                 "issues": issues,
                 "attrs": {
@@ -658,9 +660,11 @@ def _check_topology(res, st, layer):
     if st.get("boundary_error"):
         _set(res, "2201", "skip", "行政区界线无法使用：%s" % st["boundary_error"])
         st["outside_idx"] = set()
+        st["outside_ratio"] = {}
     elif not boundary:
         _set(res, "2201", "skip", "未提供行政区界线图层，可在数据接入页上传界线后重新检查")
         st["outside_idx"] = set()
+        st["outside_ratio"] = {}
     else:
         bnd_epsg = boundary_info.get("epsg")
         crs_ok = (epsg is not None and bnd_epsg is not None and
@@ -674,9 +678,11 @@ def _check_topology(res, st, layer):
                 why = "行政区界线 EPSG:%s 与矢量图层 EPSG:%s 不一致" % (bnd_epsg, epsg)
             _set(res, "2201", "skip", "%s，无法进行行政区范围比对" % why)
             st["outside_idx"] = set()
+            st["outside_ratio"] = {}
         else:
             out = geo_io.outside_bounds(geoms, boundary, epsg)
             st["outside_idx"] = set(i for i, _ in out)
+            st["outside_ratio"] = {i: ratio for i, ratio in out}
             if out:
                 rows = [{"项目": "越界要素", "说明": "标识码 %s 越界面积占比 %.1f%%" % (
                     _s(layer.records[i].get("BSM")), r * 100)} for i, r in out[:30]]

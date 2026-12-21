@@ -14,6 +14,7 @@ SOILQC_PUBLIC=1，此时关闭"选择服务器本机目录"能力，只允许浏
   POST /api/load-sample        检查自带样例
   POST /api/upload             上传 .zip 后检查
   POST /api/boundary           为当前结果补充行政区界线并重新检查
+  POST /api/result             按任务令牌恢复缓存的检查结果
   POST /api/export             导出评估记录 / 报告
 """
 import json
@@ -353,6 +354,15 @@ class Handler(BaseHTTPRequestHandler):
 
         if route == "/api/export":
             return self.handle_export(data)
+
+        if route == "/api/result":
+            token = (data.get("token") or "").strip()
+            with CACHE_LOCK:
+                item = CACHE.get(token)
+                if item:
+                    item["ts"] = time.time()
+                    return self._json(item["result"])
+            return self._json({"error": "任务已过期或不存在，请重新检查"})
 
         return self._send(404, "not found", "text/plain; charset=utf-8")
 

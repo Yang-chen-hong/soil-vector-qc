@@ -2,11 +2,21 @@
 (function () {
   "use strict";
 
+  var HISTORY_KEY = "soilqc.history.v1";
   var state = { meta: null, result: null, root: "", token: "", tab: 0,
+    loadedAt: "", sourceKind: "", history: [],
     reportStatus: "all", reportQuery: "", reportToken: "",
-    map: { k: 1, x: 0, y: 0, hover: -1, sel: -1, drag: null, _proj: null } };
+    map: { k: 1, x: 0, y: 0, hover: -1, sel: -1, drag: null, _proj: null,
+      layers: { ok: true, warn: true, fail: true }, mode: "all", issues: [] } };
   var STATUS_TEXT = { pass: "通过", fail: "不通过", warn: "警告", skip: "未执行" };
   var STATUS_COLOR = { pass: "#4BAE76", fail: "#D06D66", warn: "#D2A84A", skip: "#A7C0D6" };
+  var ISSUE_CODE = { "重叠": "4101", "碎面": "4201", "越界": "2201" };
+  var ISSUE_TITLE = { "重叠": "空间重叠", "碎面": "碎面（面积小于 200 m²）", "越界": "超出行政区范围" };
+  var ISSUE_ADVICE = {
+    "重叠": "核对外包范围与坐标，修正重叠地块边界或调整相邻宗地范围后重新报送。",
+    "碎面": "检查是否为误拆分或拓扑碎面；按实际权属和地块范围合并或删除。",
+    "越界": "核对行政区界线版本与地块坐标，排除坐标偏移后修正边界。"
+  };
 
   function $(sel) { return document.querySelector(sel); }
   function $all(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
@@ -25,6 +35,20 @@
     limit = limit || 44;
     if (!p) return "";
     return p.length <= limit ? p : "…" + p.slice(-(limit - 1));
+  }
+  function baseName(p) {
+    if (!p) return "";
+    var s = String(p).replace(/[\\/]+$/, "");
+    return s.split(/[\\/]/).pop() || s;
+  }
+  function downloadBlob(blob, filename) {
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
   }
   function api(path, body) {
     var opt = { method: body === undefined ? "GET" : "POST", headers: {} };
@@ -115,7 +139,10 @@
       state.result = r;
       state.root = r.root || root;
       state.token = r.token || "";
+      state.loadedAt = nowDate();
+      state.sourceKind = "本机目录";
       renderAll();
+      recordHistory(r, state.sourceKind);
       var s = r.summary || {};
       setStatus("评估完成：" + s.verdict + "（" + s.score + " 分）", label || r.root.split(/[\\/]/).pop());
     }).catch(function (e) {
@@ -129,17 +156,24 @@
       state.result = r;
       state.root = r.root;
       state.token = r.token || "";
+      state.loadedAt = nowDate();
+      state.sourceKind = "测试样例";
       renderAll();
+      recordHistory(r, state.sourceKind);
       var s = r.summary || {};
       setStatus("评估完成：" + s.verdict + "（" + s.score + " 分）", r.root.split(/[\\/]/).pop());
     });
   }
 
-  function clearResult() {
-    var last = state.root;
+  function clearResult(ask) {
+    if (ask !== false && !window.confirm("确定清空当前质检结果吗？历史记录会保留，可稍后恢复。")) return;
     state.token = "";
+    state.root = "";
+    state.loadedAt = "";
+    state.sourceKind = "";
+    state.reportToken = "";
     state.result = null;
-    var empty = { root: last, files: [], paths: {}, checks: [] };
+    var empty = { root: "", files: [], paths: {}, checks: [] };
     state.result = empty;
     renderAll();
     state.result = null;
@@ -160,6 +194,159 @@
     } else {
       line.textContent = hasResult ? "未提供界线时，2201 显示“未执行”" : "载入报送数据后可补充行政区界线（2201）";
     }
+  }
+
+  // ------------------------------------------------------------ 任务工作台
+  function issueRecordCount(r) {
+    var n = 0;
+    (r && r.checks || []).forEach(function (c) {
+      if (c.status === "fail" || c.status === "warn") n += (Number(c.count) || 0) || 1;
+    });
+    return n;
+  }
+  function taskTitle(r) {
+    if (!r) return "";
+    return r.display_root || (r.root ? baseName(r.root) : "") || r.uploaded || "未命名任务";
+  }
+  function updateTaskUi(r) {
+    var has = !!(r && r.checks && r.checks.length);
+    var s = (r && r.summary) || {};
+    var name = has ? taskTitle(r) : "";
+    var issues = has ? issueRecordCount(r) : 0;
+    var headName = $("#headTaskName"), headState = $("#headTaskState");
+    if (headName) { headName.textContent = has ? name : "未开始"; headName.title = name; }
+    if (headState) {
+      headState.textContent = has ? ("已检查 · " + (s.score || 0).toFixed(1) + " 分") : "等待载入";
+      headState.style.color = has ? "#8FD1A9" : "#7D93A9";
+    }
+    var taskName = $("#taskName");
+    if (taskName) { taskName.textContent = has ? name : "未创建质检任务"; taskName.title = name; }
+    var taskSub = $("#taskSub");
+    if (taskSub) {
+      taskSub.textContent = has
+        ? ("已完成 " + (s.total || (r.checks || []).length) + " 项检查" + (issues ? "，发现问题 " + issues + " 条" : ""))
+        : "上传报送目录，系统将自动执行 35 项检查。";
+    }
+    var taskPill = $("#taskPill");
+    if (taskPill) {
+      taskPill.className = "pill " + (has ? "info" : "skip");
+      taskPill.textContent = has ? "已检查" : "未开始";
+    }
+    var taskSource = $("#taskSource");
+    if (taskSource) taskSource.textContent = state.sourceKind || "—";
+    var taskTime = $("#taskTime");
+    if (taskTime) taskTime.textContent = state.loadedAt || "—";
+    var taskFiles = $("#taskFiles");
+    if (taskFiles) taskFiles.textContent = has && r.files ? r.files.length : "—";
+    var taskHint = $("#taskPanelHint");
+    if (taskHint) taskHint.textContent = has ? "任务信息" : "数据接入";
+  }
+
+  function loadHistory() {
+    try {
+      var arr = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+      return Array.isArray(arr) ? arr.filter(function (x) { return x && x.token && x.name; }) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+  function saveHistory() {
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(state.history.slice(0, 8))); } catch (e) { /* 忽略 */ }
+  }
+  function verdictClass(verdict) {
+    if (verdict === "符合要求") return "pass";
+    if (verdict && verdict.indexOf("基本符合") === 0) return "warn";
+    return "fail";
+  }
+  function renderHistory() {
+    var has = state.history.length > 0;
+    ["#btnResumeTask", "#btnHistoryReport"].forEach(function (sel) {
+      var b = $(sel);
+      if (b) b.disabled = !has;
+    });
+    var box = $("#recentList");
+    if (!box) return;
+    if (!has) {
+      box.innerHTML = '<div class="recent-empty">还没有质检记录<br>完成一次任务后会保留任务摘要</div>';
+      return;
+    }
+    box.innerHTML = state.history.map(function (h, i) {
+      var vc = verdictClass(h.verdict);
+      var time = String(h.time || "").replace(/^\d{4}-/, "");
+      return '<button type="button" class="recent-item" data-history="' + i + '" title="' + esc(h.name) + '">' +
+        '<span class="recent-top"><span class="recent-name">' + esc(h.name) + '</span>' +
+        '<span class="recent-score">' + (Number(h.score) || 0).toFixed(1) + ' 分</span></span>' +
+        '<span class="recent-meta"><span>' + esc(time) + '</span>' +
+        '<span class="' + vc + '">' + esc(h.verdict || "") + '</span></span></button>';
+    }).join("");
+    $all("#recentList .recent-item").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var idx = parseInt(btn.getAttribute("data-history"), 10);
+        openHistory(state.history[idx], false);
+      });
+    });
+  }
+  function recordHistory(r, sourceKind) {
+    if (!r || !r.checks || !r.checks.length || !r.token) return;
+    var s = r.summary || {};
+    var entry = {
+      token: r.token,
+      name: taskTitle(r),
+      time: state.loadedAt || nowDate(),
+      sourceKind: sourceKind || state.sourceKind || "",
+      files: (r.files || []).length,
+      features: r.vector ? (r.vector.features || 0) : 0,
+      score: s.score || 0,
+      verdict: s.verdict || "",
+      pass: s.pass || 0, warn: s.warn || 0, fail: s.fail || 0, skip: s.skip || 0,
+      total: s.total || (r.checks || []).length
+    };
+    state.history = state.history.filter(function (x) { return x.token !== entry.token; });
+    state.history.unshift(entry);
+    state.history = state.history.slice(0, 8);
+    saveHistory();
+    renderHistory();
+  }
+  function openHistory(entry, toReport) {
+    if (!entry || !entry.token) { setStatus("暂无可恢复的历史任务"); return; }
+    setStatus("正在恢复历史任务：" + entry.name + "…");
+    api("/api/result", { token: entry.token }).then(function (r) {
+      if (!r || r.error) { setStatus((r && r.error) || "历史任务已过期，请重新检查"); return; }
+      state.result = r;
+      state.root = r.root || "";
+      state.token = r.token || entry.token;
+      state.loadedAt = entry.time || nowDate();
+      state.sourceKind = "历史任务";
+      renderAll();
+      setStatus("已恢复历史任务：" + (entry.name || ""), entry.name);
+      if (toReport) setTab(3);
+    }).catch(function (e) {
+      setStatus("恢复历史任务失败：" + e.message);
+    });
+  }
+  function resumeLastHistory(toReport) {
+    if (!state.history.length) { setStatus("还没有可恢复的历史任务"); return; }
+    openHistory(state.history[0], toReport);
+  }
+  function downloadSpec() {
+    var m = state.meta || {};
+    if (!m.checks || !m.checks.length) { setStatus("检查项说明尚未加载，请稍后再试"); return; }
+    var lines = [
+      "建设用地土壤环境质量数据质量评估系统",
+      "检查项说明（" + ((m.app && m.app.version) || "V1.1") + "）",
+      "共 " + m.checks.length + " 项检查规则，依据 2025-03-25 通知附件 1 表 5 及图属一致性扩展。",
+      "",
+      "编码\t分类\t检查项目\t检查内容"
+    ];
+    m.checks.forEach(function (c) {
+      lines.push(c.code + "\t" + c.cat + "\t" + c.item + "\t" + c.content);
+    });
+    lines.push("", "结果状态：通过 / 不通过 / 警告 / 未执行。");
+    lines.push("质量得分 =（通过项数 + 0.5 × 警告项数）÷ 检查项总数 × 100。");
+    lines.push("没有不通过项也没有警告项为“符合要求”；没有不通过项但有警告项为“基本符合，需完善”；存在不通过项为“不符合要求”。");
+    downloadBlob(new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/plain;charset=utf-8" }),
+      "建设用地土壤环境质量数据检查项说明.txt");
+    setStatus("已导出检查项说明");
   }
 
   // ------------------------------------------------------------ 渲染
@@ -295,12 +482,15 @@
     if (fileScroll) fileScroll.classList.toggle("empty", !list.length);
 
     var v = r.vector, s = r.summary || {};
-    $("#stLayer").textContent = v ? "1" : "0";
-    $("#stFeature").textContent = v ? v.features : 0;
-    $("#stField").textContent = v ? v.field_count : 0;
-    $("#stArea").textContent = v && v.total_area_m2 ? (v.total_area_m2 / 10000).toFixed(2) : "0.00";
-
     var checked = !!(r.checks && r.checks.length);
+    $("#stLayer").textContent = v ? "1" : "—";
+    $("#stFeature").textContent = v && v.features != null ? v.features : "—";
+    $("#stField").textContent = v && v.field_count != null ? v.field_count : "—";
+    $("#stArea").textContent = v && v.total_area_m2 != null ? (v.total_area_m2 / 10000).toFixed(2) : "—";
+    $("#stChecks").textContent = (state.meta && state.meta.checks && state.meta.checks.length) ||
+      (checked ? (s.total || (r.checks || []).length) : 35);
+    $("#stIssues").textContent = checked ? issueRecordCount(r) : "—";
+    $("#stScore").textContent = checked ? (s.score || 0).toFixed(1) : "—";
     var vd = $("#verdictPill");
     if (!checked) {
       vd.className = "pill skip"; vd.textContent = "待检查";
@@ -334,6 +524,7 @@
       tr.addEventListener("click", function () { locateCheck(code); });
     });
     updateBoundaryUi(r);
+    updateTaskUi(r);
   }
 
   // ------------------------------------------------------------ 02 结构
@@ -423,15 +614,21 @@
     // 问题地块清单
     var issuePolys = [];
     preview.forEach(function (p, idx) { if ((p.status || "ok") !== "ok") issuePolys.push(idx); });
-    var issueRows;
+    var issueRows, failCount = 0, warnCount = 0;
+    issuePolys.forEach(function (idx) {
+      if ((preview[idx].status || "ok") === "fail") failCount++; else warnCount++;
+    });
     if (!preview.length) {
       issueRows = [];
       $("#parcelIssueHint").textContent = "";
+      $("#parcelIssueHint").title = "";
     } else if (!issuePolys.length) {
       issueRows = [["—", "未发现异常地块", "—"]];
       $("#parcelIssueHint").textContent = "无异常";
+      $("#parcelIssueHint").title = "";
     } else {
-      $("#parcelIssueHint").textContent = "异常 " + issuePolys.length + " 个";
+      $("#parcelIssueHint").textContent = "异常 " + issuePolys.length + (failCount ? " · 严重 " + failCount : "");
+      $("#parcelIssueHint").title = "不通过 " + failCount + " 个，警告 " + warnCount + " 个";
       issueRows = issuePolys.map(function (idx) {
         var p = preview[idx];
         return [String(p.i + 1).padStart(2, "0"), p.name || "—",
@@ -444,19 +641,63 @@
     trs.forEach(function (tr, i) {
       if (issuePolys.length && i < issuePolys.length) {
         tr.style.cursor = "pointer";
-        tr.addEventListener("click", function () { selectParcel(issuePolys[i]); });
+        tr.setAttribute("data-issue", String(issuePolys[i]));
+        tr.addEventListener("click", function () { focusParcel(issuePolys[i]); });
       }
     });
+    $all(".issue-step").forEach(function (b) { b.disabled = !issuePolys.length; });
 
     // 重置地图视图与选中
     var m = state.map;
     m.k = 1; m.x = 0; m.y = 0; m.hover = -1; m.sel = -1; m.drag = null; m._proj = null;
+    m.issues = issuePolys.slice();
+    m.layers = { ok: true, warn: true, fail: true };
+    m.mode = "all";
     $("#mapTip").style.display = "none";
+    var coord = $("#mapCoords");
+    if (coord) coord.textContent = "—";
     updateParcelDetail(-1);
+    syncMapControls();
+    updateMapLayerHint();
     drawMap();
   }
 
   function mapPolys() { return ((state.result || {}).preview) || []; }
+  function isGeographicEpsg(epsg) { return epsg === 4490 || epsg === 4326; }
+  function currentVectorEpsg() {
+    var v = (state.result && state.result.vector) || {};
+    return v.epsg != null ? v.epsg : null;
+  }
+  function parcelIsVisible(p, idx) {
+    var m = state.map;
+    var st = p.status || "ok";
+    if (m.mode === "selected" && idx !== m.sel) return false;
+    if (m.mode === "issues" && st === "ok") return false;
+    if (m.layers && m.layers[st] === false) return false;
+    return true;
+  }
+  function layerInputId(status) {
+    return status === "ok" ? "#lyrOk" : (status === "warn" ? "#lyrWarn" : "#lyrFail");
+  }
+  function syncMapControls() {
+    var m = state.map;
+    var has = mapPolys().length > 0;
+    ["ok", "warn", "fail"].forEach(function (st) {
+      var el = $(layerInputId(st));
+      if (el) { el.checked = m.layers[st] !== false; el.disabled = !has; }
+    });
+    var mode = $("#mapMode");
+    if (mode) { mode.value = m.mode || "all"; mode.disabled = !has; }
+  }
+  function updateMapLayerHint() {
+    var hint = $("#mapLayerHint");
+    if (!hint) return;
+    var polys = mapPolys();
+    if (!polys.length) { hint.textContent = ""; return; }
+    var visible = 0;
+    polys.forEach(function (p, idx) { if (parcelIsVisible(p, idx)) visible++; });
+    hint.textContent = "显示 " + visible + " / " + polys.length;
+  }
 
   function drawMap() {
     var canvas = $("#mapCanvas");
@@ -490,15 +731,20 @@
       });
     });
     var pad = 26, dx = Math.max(maxx - minx, 1e-9), dy = Math.max(maxy - miny, 1e-9);
-    var base = Math.min((W - 2 * pad) / dx, (H - 2 * pad) / dy);
-    var scale = base * m.k;
     var cLon = (minx + maxx) / 2, cLat = (miny + maxy) / 2;
+    var epsg = currentVectorEpsg();
+    var geo = isGeographicEpsg(epsg);
+    var xF = geo ? Math.cos(cLat * Math.PI / 180) : 1;
+    var base = Math.min((W - 2 * pad) / (dx * xF), (H - 2 * pad) / dy);
+    var scale = base * m.k;
     var tx = W / 2 + m.x, ty = H / 2 + m.y;
-    function txPt(x, y) { return [tx + (x - cLon) * scale, ty - (y - cLat) * scale]; }
-    m._proj = { W: W, H: H, tx: tx, ty: ty, scale: scale, cLon: cLon, cLat: cLat };
+    function txPt(x, y) { return [tx + (x - cLon) * xF * scale, ty - (y - cLat) * scale]; }
+    m._proj = { W: W, H: H, tx: tx, ty: ty, scale: scale, cLon: cLon, cLat: cLat,
+                xF: xF, geo: geo, epsg: epsg };
 
     // 地块
     polys.forEach(function (p, idx) {
+      if (!parcelIsVisible(p, idx)) return;
       ctx.beginPath();
       (p.outer || []).forEach(function (pt, k) {
         var q = txPt(pt[0], pt[1]);
@@ -541,12 +787,12 @@
       }
     });
 
-    // 比例尺
-    var degPerM = 1 / (111320 * 0.8815);
-    var candidates = [20, 50, 100, 200, 500, 1000, 2000];
-    var barPx = 100 * degPerM * scale, barText = "100 m";
+    // 比例尺：经纬度数据按图中纬度换算，投影数据直接按米换算
+    var pxPerMeter = geo ? scale / 111320 : scale;
+    var candidates = [20, 50, 100, 200, 500, 1000, 2000, 5000];
+    var barPx = 100 * pxPerMeter, barText = "100 m";
     for (var ci = 0; ci < candidates.length; ci++) {
-      var px = candidates[ci] * degPerM * scale;
+      var px = candidates[ci] * pxPerMeter;
       if (px >= 40 && px <= 130) { barPx = px; barText = candidates[ci] + " m"; break; }
     }
     ctx.strokeStyle = "#93A9BE"; ctx.lineWidth = 1;
@@ -573,7 +819,9 @@
   }
   function hitPoly(lon, lat) {
     var polys = mapPolys();
-    for (var i = polys.length - 1; i >= 0; i--) if (pointInPoly(lon, lat, polys[i])) return i;
+    for (var i = polys.length - 1; i >= 0; i--) {
+      if (parcelIsVisible(polys[i], i) && pointInPoly(lon, lat, polys[i])) return i;
+    }
     return -1;
   }
   function codeLabel(table, code) {
@@ -589,13 +837,44 @@
     var p = idx >= 0 ? polys[idx] : null;
     if (!p) {
       hint.textContent = "未选择";
-      el.innerHTML = '<div class="hint-line">未选择地块。</div>';
+      el.innerHTML = '<div class="hint-line">在问题列表中选择地块，地图会自动定位到对应位置。</div>';
       return;
     }
-    var stMap = { ok: ["正常", "pass"], fail: ["不合格", "fail"], warn: ["警告", "warn"] };
+    var stMap = { ok: ["正常", "pass"], fail: ["不通过", "fail"], warn: ["警告", "warn"] };
     var st = stMap[p.status || "ok"] || stMap.ok;
-    hint.textContent = "编号 " + String((p.i || 0) + 1).padStart(2, "0");
+    var issues = p.issues || [];
+    hint.textContent = "编号 " + String((p.i || 0) + 1).padStart(2, "0") +
+      (issues.length ? " · 问题 " + issues.length : "");
     var a = p.attrs || {};
+    var html = "";
+    if (issues.length) {
+      issues.forEach(function (it) {
+        var code = ISSUE_CODE[it] || "";
+        var chk = code ? ((state.result.checks || []).filter(function (c) { return c.code === code; })[0] || {}) : {};
+        var cls = chk.status === "warn" ? "warn" : (chk.status === "fail" ? "fail" :
+          (p.status === "warn" ? "warn" : "fail"));
+        var desc = "";
+        if (it === "碎面") {
+          desc = "该地块面积 " + (p.area != null ? Number(p.area).toFixed(2) : "—") + " m²，小于 200 m²。";
+        } else if (it === "越界") {
+          desc = "该地块未完全落在行政区界线内" +
+            (p.outside_ratio != null ? "，越界面积占比 " + (Number(p.outside_ratio) * 100).toFixed(1) + "%" : "") + "。";
+        } else {
+          desc = chk.detail || "该地块参与层内重叠，需进一步核对边界与相邻宗地。";
+        }
+        var obj = (p.name || "—") + (p.bsm ? "（" + p.bsm + "）" : "");
+        html += '<div class="issue-card ' + cls + '">' +
+          '<div class="issue-head"><span>' + esc(ISSUE_TITLE[it] || it) + '</span>' +
+          (code ? '<span class="issue-code">' + esc(code) + '</span>' : '') + '</div>' +
+          '<div class="issue-desc"><b>涉及对象：</b>' + esc(obj) + '。' + esc(desc) + '</div>' +
+          '<div class="issue-fix"><b>整改建议：</b>' + esc(ISSUE_ADVICE[it] || "核对地块属性、边界和空间关系后重新检查。") + '</div>' +
+          '</div>';
+      });
+    } else {
+      html += '<div class="issue-card ok"><div class="issue-head"><span>未发现空间问题</span></div>' +
+        '<div class="issue-desc">该地块未参与层内重叠、越界或碎面。</div></div>';
+    }
+    html += '<div class="detail-section-title">地块属性</div>';
     var rows2 = [
       ["地块名称", p.name || "—"],
       ["标识码", p.bsm || "—"],
@@ -608,7 +887,7 @@
       ["地下水质量", codeLabel("DXSZL", a.gw)],
       ["状态", st[0], st[1]]
     ];
-    var html = rows2.map(function (rw) {
+    html += rows2.map(function (rw) {
       if (rw.length === 3) {
         return '<div class="kv"><span class="k">' + rw[0] + '</span><span class="v"><span class="tag ' +
           rw[2] + '">' + esc(rw[1]) + "</span></span></div>";
@@ -616,12 +895,6 @@
       return '<div class="kv"><span class="k">' + rw[0] + '</span><span class="v" title="' +
         esc(rw[1]) + '">' + esc(rw[1]) + "</span></div>";
     }).join("");
-    if (p.issues && p.issues.length) {
-      html += '<div class="kv"><span class="k">问题</span><span class="v">' +
-        p.issues.map(function (it) {
-          return '<span class="tag ' + (p.status === "fail" ? "fail" : "warn") + '">' + esc(it) + "</span>";
-        }).join(" ") + "</span></div>";
-    }
     el.innerHTML = html;
   }
   function selectParcel(idx) {
@@ -630,14 +903,61 @@
     var trs = $all("#parcelIssueTable tbody tr");
     trs.forEach(function (tr) { tr.classList.remove("sel"); });
     if (idx >= 0) {
-      var p = mapPolys()[idx];
-      var label = String((p.i || 0) + 1).padStart(2, "0");
       trs.forEach(function (tr) {
-        if (tr.cells[0] && tr.cells[0].textContent.trim() === label) tr.classList.add("sel");
+        if (tr.getAttribute("data-issue") === String(idx)) tr.classList.add("sel");
       });
     }
     updateParcelDetail(idx);
     drawMap();
+    updateMapLayerHint();
+  }
+  function focusParcel(idx) {
+    var polys = mapPolys();
+    var p = polys[idx];
+    if (!p) return;
+    var m = state.map;
+    if (m.layers[p.status || "ok"] === false) m.layers[p.status || "ok"] = true;
+    if (m.mode === "issues" && (p.status || "ok") === "ok") m.mode = "all";
+    syncMapControls();
+    var wrap = $("#mapCanvas").parentElement;
+    var rect = wrap.getBoundingClientRect();
+    if (rect.width > 10 && rect.height > 10 && p.outer && p.outer.length) {
+      var minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+      polys.forEach(function (item) {
+        (item.outer || []).forEach(function (pt) {
+          if (pt[0] < minx) minx = pt[0]; if (pt[0] > maxx) maxx = pt[0];
+          if (pt[1] < miny) miny = pt[1]; if (pt[1] > maxy) maxy = pt[1];
+        });
+      });
+      var cLon = (minx + maxx) / 2, cLat = (miny + maxy) / 2;
+      var geo = isGeographicEpsg(currentVectorEpsg());
+      var xF = geo ? Math.cos(cLat * Math.PI / 180) : 1;
+      var dx = Math.max(maxx - minx, 1e-9), dy = Math.max(maxy - miny, 1e-9);
+      var pad = 26;
+      var base = Math.min((rect.width - 2 * pad) / (dx * xF), (rect.height - 2 * pad) / dy);
+      var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      p.outer.forEach(function (pt) {
+        if (pt[0] < x0) x0 = pt[0]; if (pt[0] > x1) x1 = pt[0];
+        if (pt[1] < y0) y0 = pt[1]; if (pt[1] > y1) y1 = pt[1];
+      });
+      var pcx = (x0 + x1) / 2, pcy = (y0 + y1) / 2;
+      var wpx = Math.max((x1 - x0) * xF * base, 1e-9), hpx = Math.max((y1 - y0) * base, 1e-9);
+      var k = Math.min(rect.width * 0.45 / wpx, rect.height * 0.45 / hpx);
+      k = Math.max(1, Math.min(8, k));
+      m.k = k;
+      m.x = -(pcx - cLon) * xF * base * k;
+      m.y = (pcy - cLat) * base * k;
+    }
+    selectParcel(idx);
+  }
+  function focusIssueStep(step) {
+    var list = state.map.issues || [];
+    if (!list.length) return;
+    var pos = list.indexOf(state.map.sel);
+    var next;
+    if (pos < 0) next = step > 0 ? list[0] : list[list.length - 1];
+    else next = list[(pos + step + list.length) % list.length];
+    focusParcel(next);
   }
   function onMapMove(e) {
     var m = state.map, canvas = e.currentTarget;
@@ -652,23 +972,30 @@
     }
     var proj = m._proj;
     if (!proj) return;
-    var lon = proj.cLon + (mx - proj.tx) / proj.scale;
+    var lon = proj.cLon + (mx - proj.tx) / (proj.scale * (proj.xF || 1));
     var lat = proj.cLat - (my - proj.ty) / proj.scale;
+    var coord = $("#mapCoords");
+    if (coord) {
+      if (proj.geo) coord.textContent = "经度 " + lon.toFixed(6) + "　纬度 " + lat.toFixed(6);
+      else coord.textContent = "X " + lon.toFixed(2) + "　Y " + lat.toFixed(2);
+    }
     var idx = hitPoly(lon, lat);
     if (idx !== m.hover) { m.hover = idx; drawMap(); }
     var tip = $("#mapTip");
     if (idx >= 0) {
       var p = mapPolys()[idx];
-      var stMap = { ok: "正常", fail: "不合格", warn: "警告" };
-      tip.innerHTML = '<div class="tip-name">' + esc(p.name || "未命名地块") + "</div>" +
+      var stMap = { ok: "正常", fail: "不通过", warn: "警告" };
+      var issueTxt = (p.issues && p.issues.length) ? p.issues.join("、") : "未发现空间问题";
+      tip.innerHTML = '<div class="tip-name">' + String((p.i || 0) + 1).padStart(2, "0") + '　' + esc(p.name || "未命名地块") + "</div>" +
+        '<div class="tip-row">状态：' + (stMap[p.status || "ok"] || "正常") + "</div>" +
         '<div class="tip-row">标识码：' + esc(p.bsm || "—") + "</div>" +
         '<div class="tip-row">面积：' + (p.area != null ? Number(p.area).toFixed(2) : "—") + " m²</div>" +
-        '<div class="tip-row">状态：' + (stMap[p.status || "ok"] || "正常") +
-        ((p.issues && p.issues.length) ? "（" + esc(p.issues.join("、")) + "）" : "") + "</div>";
+        '<div class="tip-row">问题：' + esc(issueTxt) + "</div>";
       tip.style.display = "block";
+      var tw = tip.offsetWidth, th = tip.offsetHeight;
       var left = mx + 14, top = my + 14;
-      if (left + 230 > rect.width) left = mx - 220;
-      if (top + 90 > rect.height) top = my - 78;
+      if (left + tw + 8 > rect.width) left = mx - tw - 10;
+      if (top + th + 8 > rect.height) top = my - th - 10;
       tip.style.left = Math.max(4, left) + "px";
       tip.style.top = Math.max(4, top) + "px";
       canvas.style.cursor = "pointer";
@@ -692,6 +1019,269 @@
 
 
   // ------------------------------------------------------------ 04 报告
+  function categoryStats(checks) {
+    var order = [], map = {};
+    (checks || []).forEach(function (c) {
+      var key = c.cat || "其他";
+      if (!map[key]) {
+        map[key] = { cat: key, total: 0, pass: 0, warn: 0, fail: 0, skip: 0 };
+        order.push(key);
+      }
+      map[key].total++;
+      if (map[key][c.status] !== undefined) map[key][c.status]++;
+    });
+    return order.map(function (k) { return map[k]; });
+  }
+  function shortCategory(cat) {
+    return {
+      "数据完整性检查": "数据完整性",
+      "空间数据基本检查": "空间基础",
+      "空间属性数据标准性检查": "属性标准性",
+      "表格数据检查": "表格数据",
+      "图属一致性检查": "图属一致"
+    }[cat] || (cat || "").replace("检查", "");
+  }
+  function renderReportAnalysis(r) {
+    var bars = $("#reportBars"), rank = $("#reportRank");
+    if (!bars || !rank) return;
+    var checks = r.checks || [];
+    if (!checks.length) {
+      bars.innerHTML = '<div class="ph" style="margin:auto">载入数据后显示分类通过率</div>';
+      rank.innerHTML = '<div class="rank-empty">载入数据后显示问题分布</div>';
+      return;
+    }
+    var stats = categoryStats(checks);
+    bars.innerHTML = stats.map(function (x) {
+      var pct = x.total ? x.pass / x.total * 100 : 0;
+      var color = x.fail ? "#D06D66" : ((x.warn || x.skip) ? "#D2A84A" : "#4BAE76");
+      return '<div class="bar-row"><span class="bar-label">' + esc(shortCategory(x.cat)) + '</span>' +
+        '<div class="bar-track"><div class="bar-fill" style="width:' + pct.toFixed(1) +
+        '%;background:' + color + '"></div></div>' +
+        '<span class="bar-val">' + x.pass + "/" + x.total + "</span></div>";
+    }).join("");
+    var probs = stats.filter(function (x) { return (x.fail + x.warn) > 0; })
+      .sort(function (a, b) { return (b.fail + b.warn) - (a.fail + a.warn); });
+    if (!probs.length) {
+      rank.innerHTML = '<div class="rank-empty">未发现不通过或警告项</div>';
+      return;
+    }
+    var max = Math.max.apply(null, probs.map(function (x) { return x.fail + x.warn; })) || 1;
+    rank.innerHTML = probs.map(function (x) {
+      var n = x.fail + x.warn;
+      var color = x.fail ? "#D06D66" : "#D2A84A";
+      return '<div class="rank-row"><span class="rank-label">' + esc(shortCategory(x.cat)) + '</span>' +
+        '<span class="rank-bar"><i style="width:' + (n / max * 100).toFixed(1) +
+        '%;background:' + color + '"></i></span>' +
+        '<span class="rank-num">' + n + "</span></div>";
+    }).join("");
+  }
+  function updateReportMeta(r) {
+    var has = !!(r && r.checks && r.checks.length);
+    var v = (r && r.vector) || {};
+    var set = function (id, val) { var el = $(id); if (el) el.textContent = val; };
+    set("#reportFeatures", has && v.features != null ? v.features : "—");
+    set("#reportFiles", has && r.files ? r.files.length : "—");
+    set("#reportTime", state.loadedAt || "—");
+  }
+  function adviceForCheck(code) {
+    var c = String(code || "");
+    if (c.indexOf("11") === 0 || c.indexOf("12") === 0 || c.indexOf("51") === 0) {
+      return "核对报送目录结构和材料完整性，确保数据表、矢量数据和其他说明文件齐全、命名规范且格式正确。";
+    }
+    if (c === "2101") return "将矢量数据统一转换为 2000 国家大地坐标系（EPSG:4490）。";
+    if (c === "2102") return "明确高程基准并补充相应说明；如不带高程值请在说明文件中注明。";
+    if (c === "2201") return "补充或更新行政区界线图层，核对界线坐标系与地块边界，修正越界地块后重新检查。";
+    if (c.indexOf("31") === 0) return "核对图层名称、几何类型和必选图层设置。";
+    if (c.indexOf("32") === 0) return "按技术要求表 4 核对字段名称、字段类型、长度、小数位和字段顺序。";
+    if (c === "3301") return "按属性值代码表核对字段取值，修正不符合代码表的记录。";
+    if (c === "3401") return "核对地块面积等数值字段，修正超出值域或取值为 0 的记录。";
+    if (c === "3501") return "处理标识码和地块代码重复的记录，确保编号唯一。";
+    if (c === "3601") return "补全必填字段的空值，并确认空单元格对应的地块。";
+    if (c === "3701") return "核对行政区代码与行政区名称，统一两者对应关系。";
+    if (c.indexOf("38") === 0) return "核对数据表与矢量图层之间的记录数、标识码集合和面积一致性。";
+    if (c === "4101") return "核对地块边界和相邻宗地范围，消除层内重叠。";
+    if (c === "4102") return "检查地块之间的空隙，补齐漏划范围或调整边界，消除层内缝隙。";
+    if (c === "4201") return "检查面积小于 200 平方米的碎面，按实际权属合并或删除。";
+    if (c.indexOf("52") === 0) return "核对数据表表头、字段类型、长度和小数位设置。";
+    if (c === "5301") return "按代码表核对数据表代码字段取值。";
+    if (c === "5501") return "处理数据表中的重复标识码。";
+    if (c === "5601") return "补全数据表必填字段。";
+    return "按技术要求和检查说明修正相关问题后重新报送。";
+  }
+  function formalStatus(status) {
+    return '<span class="fr-status-' + status + '">' + esc(STATUS_TEXT[status] || status) + "</span>";
+  }
+  function buildFormalReportHtml(r) {
+    var s = r.summary || {};
+    var checks = r.checks || [];
+    var v = r.vector || {};
+    var t = r.table || {};
+    var b = r.boundary;
+    var name = taskTitle(r);
+    var checkTime = state.loadedAt || nowDate();
+    var stats = categoryStats(checks);
+    var issues = checks.filter(function (c) { return c.status === "fail" || c.status === "warn"; });
+    var html = "";
+
+    html += '<div class="fr-cover">' +
+      '<div class="fr-cover-kicker">建设用地土壤环境质量数据质量评估</div>' +
+      '<div class="fr-cover-title">数据质量评估报告</div>' +
+      '<div class="fr-cover-rule"></div>' +
+      '<div class="fr-cover-org">' + esc(name) + '</div>' +
+      '<div class="fr-cover-meta">评估结论：' + esc(s.verdict || "未检查") +
+      '<br>质量得分：' + (Number(s.score) || 0).toFixed(1) + ' 分' +
+      '<br>报告日期：' + esc(checkTime) +
+      '<br>依据：《建设用地土壤环境质量数据叠加至国土空间规划“一张图”技术要求（试行）》</div></div>';
+
+    html += '<div class="fr-title">目录</div><div class="fr-toc">' +
+      '<p>一、评估概况</p><p>二、检查结果</p><p>三、问题明细</p>' +
+      '<p>四、整改建议</p><p>五、附件与说明</p></div><div class="fr-page-break"></div>';
+
+    html += '<div class="fr-title">一、评估概况</div>';
+    html += '<div class="fr-summary-grid">' +
+      '<div class="fr-summary-box"><div class="k">通过</div><div class="v">' + (s.pass || 0) + '</div></div>' +
+      '<div class="fr-summary-box"><div class="k">警告</div><div class="v">' + (s.warn || 0) + '</div></div>' +
+      '<div class="fr-summary-box"><div class="k">不通过</div><div class="v">' + (s.fail || 0) + '</div></div>' +
+      '<div class="fr-summary-box"><div class="k">未执行</div><div class="v">' + (s.skip || 0) + '</div></div>' +
+      '</div>';
+    html += '<table class="fr-table"><tbody>' +
+      '<tr><th style="width:22%">任务名称</th><td>' + esc(name) + '</td></tr>' +
+      '<tr><th>检查时间</th><td>' + esc(checkTime) + '</td></tr>' +
+      '<tr><th>报送目录</th><td>' + esc(r.root || "—") + '</td></tr>' +
+      '<tr><th>数据文件</th><td>' + ((r.files || []).length + " 个文件") + '</td></tr>' +
+      '<tr><th>空间要素</th><td>' + (v.features != null ? v.features + " 个" : "—") + '</td></tr>' +
+      '<tr><th>数据表记录</th><td>' + (t.n != null ? t.n + " 条" : "—") + '</td></tr>' +
+      '<tr><th>坐标系</th><td>' + esc(v.crs || "—") + '</td></tr>' +
+      '<tr><th>行政区界线</th><td>' + (b && !b.error ? esc((b.layer || "面图层") + "，EPSG:" + (b.epsg || "未定义")) : (b && b.error ? esc(b.error) : "未提供")) + '</td></tr>' +
+      '<tr><th>评估结论</th><td>' + esc(s.verdict || "未检查") + '</td></tr>' +
+      '<tr><th>质量得分</th><td>' + (Number(s.score) || 0).toFixed(1) + ' 分</td></tr>' +
+      '</tbody></table>';
+
+    html += '<div class="fr-subtitle">分类统计</div><table class="fr-table"><thead><tr>' +
+      '<th>检查分类</th><th>检查项</th><th>通过</th><th>警告</th><th>不通过</th><th>未执行</th><th>通过率</th></tr></thead><tbody>' +
+      stats.map(function (x) {
+        var rate = x.total ? (x.pass / x.total * 100).toFixed(1) + "%" : "—";
+        return '<tr><td>' + esc(x.cat) + '</td><td class="fr-center">' + x.total +
+          '</td><td class="fr-center">' + x.pass + '</td><td class="fr-center">' + x.warn +
+          '</td><td class="fr-center">' + x.fail + '</td><td class="fr-center">' + x.skip +
+          '</td><td class="fr-center">' + rate + '</td></tr>';
+      }).join("") + '</tbody></table>';
+
+    html += '<div class="fr-page-break"></div><div class="fr-title">二、检查结果</div>' +
+      '<table class="fr-table"><thead><tr><th style="width:8%">编码</th><th style="width:19%">分类</th><th>检查内容</th><th style="width:10%">结果</th><th style="width:34%">说明</th></tr></thead><tbody>' +
+      checks.map(function (c) {
+        return '<tr><td>' + esc(c.code) + '</td><td>' + esc(c.cat || "") + '</td><td>' + esc(c.content || "") +
+          '</td><td class="fr-center">' + formalStatus(c.status) + '</td><td>' + esc(c.detail || "") + '</td></tr>';
+      }).join("") + '</tbody></table>';
+
+    html += '<div class="fr-page-break"></div><div class="fr-title">三、问题明细</div>';
+    if (!issues.length) {
+      html += '<p class="fr-empty">本次检查未发现不通过或警告项。</p>';
+    } else {
+      issues.forEach(function (c) {
+        html += '<div class="fr-issue' + (c.status === "warn" ? " warn" : "") + '">' +
+          '<div class="fr-issue-title">' + esc(c.code + "　" + c.item) + '　' + formalStatus(c.status) + '</div>' +
+          '<div class="fr-issue-detail">' + esc(c.detail || "") + '</div>';
+        var rows = c.rows || [];
+        if (rows.length) {
+          html += '<table class="fr-table"><thead><tr><th style="width:24%">项目</th><th>说明</th></tr></thead><tbody>' +
+            rows.map(function (row) {
+              return '<tr><td>' + esc(row["项目"] || row["指标"] || "") + '</td><td>' + esc(row["说明"] || "") + '</td></tr>';
+            }).join("") + '</tbody></table>';
+        }
+        html += '</div>';
+      });
+    }
+
+    html += '<div class="fr-title">四、整改建议</div>';
+    if (!issues.length) {
+      html += '<p class="fr-empty">本次检查未发现需要整改的问题。</p>';
+    } else {
+      html += '<table class="fr-table"><thead><tr><th style="width:10%">编码</th><th style="width:26%">检查项目</th><th>整改建议</th></tr></thead><tbody>' +
+        issues.map(function (c) {
+          return '<tr><td>' + esc(c.code) + '</td><td>' + esc(c.item) + '</td><td>' + esc(adviceForCheck(c.code)) + '</td></tr>';
+        }).join("") + '</tbody></table>';
+    }
+
+    html += '<div class="fr-title">五、附件与说明</div>' +
+      '<p class="fr-muted">1. 评估记录与问题清单可通过系统导出为 Excel。</p>' +
+      '<p class="fr-muted">2. 问题地块空间定位数据可导出为 GeoJSON。</p>' +
+      '<p class="fr-muted">3. 本报告由系统根据本次报送数据的检查结果自动生成。</p>';
+    return html;
+  }
+  function openFormalReport() {
+    if (!state.result || !state.result.checks || !state.result.checks.length) {
+      setStatus("请先完成一次质检");
+      return;
+    }
+    $("#formalReport").innerHTML = buildFormalReportHtml(state.result);
+    $("#formalReport").scrollTop = 0;
+    $("#reportModal").classList.remove("hide");
+  }
+  function closeFormalReport() {
+    $("#reportModal").classList.add("hide");
+  }
+  function printFormalReport() {
+    if ($("#reportModal").classList.contains("hide")) return;
+    document.body.classList.add("printing-report");
+    window.print();
+    setTimeout(function () { document.body.classList.remove("printing-report"); }, 300);
+  }
+  function closeRing(ring) {
+    var out = (ring || []).slice();
+    if (out.length && (out[0][0] !== out[out.length - 1][0] || out[0][1] !== out[out.length - 1][1])) {
+      out.push(out[0].slice());
+    }
+    return out;
+  }
+  function exportProblemGeojson() {
+    if (!state.result || !state.result.checks || !state.result.checks.length) {
+      setStatus("请先完成一次质检");
+      return;
+    }
+    var preview = state.result.preview || [];
+    var groups = {}, info = {}, order = [];
+    preview.forEach(function (p) {
+      if ((p.status || "ok") === "ok") return;
+      var key = p.i;
+      if (!groups[key]) { groups[key] = []; info[key] = p; order.push(key); }
+      groups[key].push(p);
+    });
+    if (!order.length) { setStatus("未发现需要空间定位的问题地块"); return; }
+    var epsg = (state.result.vector || {}).epsg;
+    var features = order.map(function (key) {
+      var parts = groups[key], first = info[key];
+      var coords = parts.map(function (p) {
+        var rings = [];
+        if (p.outer && p.outer.length) rings.push(closeRing(p.outer));
+        (p.holes || []).forEach(function (h) { if (h && h.length) rings.push(closeRing(h)); });
+        return rings;
+      }).filter(function (rings) { return rings.length; });
+      if (!coords.length) return null;
+      var geometry = coords.length > 1
+        ? { type: "MultiPolygon", coordinates: coords }
+        : { type: "Polygon", coordinates: coords[0] };
+      var codes = (first.issues || []).map(function (it) { return ISSUE_CODE[it] || ""; })
+        .filter(Boolean);
+      return {
+        type: "Feature",
+        properties: {
+          name: first.name || "", bsm: first.bsm || "", dkdm: first.dkdm || "",
+          xzqmc: (first.attrs || {}).xzqmc || "", status: first.status || "",
+          issues: (first.issues || []).join("、"), check_codes: codes.join(","),
+          area_m2: first.area != null ? Number(first.area) : null
+        },
+        geometry: geometry
+      };
+    }).filter(Boolean);
+    var fc = { type: "FeatureCollection", name: taskTitle(state.result) + "问题地块", features: features };
+    if (epsg != null) fc.crs = { type: "name", properties: { name: "urn:ogc:def:crs:EPSG::" + epsg } };
+    var stamp = nowDate().slice(0, 10).replace(/-/g, "");
+    var filename = (taskTitle(state.result) || "质检任务").replace(/[\\/:*?"<>|]/g, "_") +
+      "_问题地块_" + stamp + ".geojson";
+    downloadBlob(new Blob([JSON.stringify(fc, null, 2)], { type: "application/geo+json" }), filename);
+    setStatus("已导出问题地块 GeoJSON（" + features.length + " 个）");
+  }
   function renderReport(r) {
     var s = r.summary || {};
     var verdict = s.verdict || "—";
@@ -749,6 +1339,8 @@
       var filterEmpty = $("#reportFilterEmpty");
       if (filterEmpty) filterEmpty.classList.remove("show");
     }
+    renderReportAnalysis(r);
+    updateReportMeta(r);
   }
 
   // ------------------------------------------------------------ 导出
@@ -803,7 +1395,7 @@
         var pick = $("#btnPick");
         if (pick) { pick.style.display = "none"; }
         $("#modeTag").textContent = "在线运行";
-        $("#loginVer").textContent = "V1.0";
+        $("#loginVer").textContent = m.app.version;
         var srcHint = $("#srcHint");
         if (srcHint) { srcHint.textContent = "上传"; }
         $("#uploadHint").textContent = "把报送目录（含 .gdb 文件夹、.xls、.pdf）打成 .zip 后上传，单包上限 " + m.max_upload_mb + " MB";
@@ -851,7 +1443,10 @@
       state.result = r;
       state.root = r.root || "";
       state.token = r.token || "";
+      state.loadedAt = nowDate();
+      state.sourceKind = "上传压缩包";
       renderAll();
+      recordHistory(r, state.sourceKind);
       var s = r.summary || {};
       setStatus("评估完成：" + s.verdict + "（" + s.score + " 分）", r.display_root || file.name);
     }).catch(function (e) {
@@ -883,7 +1478,10 @@
       state.result = r;
       state.root = r.root || state.root;
       state.token = r.token || state.token;
+      if (!state.loadedAt) state.loadedAt = nowDate();
+      if (!state.sourceKind) state.sourceKind = "本机数据";
       renderAll();
+      recordHistory(r, state.sourceKind);
       var c = (r.checks || []).filter(function (x) { return x.code === "2201"; })[0] || {};
       var label = r.display_root || state.root.split(/[\\/]/).pop();
       if (c.status === "pass") setStatus("行政区界线已载入，2201 检查通过", label);
@@ -924,7 +1522,7 @@
       else p = Promise.resolve();
       p.then(function () {
         setTimeout(function () {
-          if (n === "08") { clearResult(); }
+          if (n === "08") { clearResult(false); }
           if (n === "04") selectRow("fileTable", function (tr) { return tr.cells[3].textContent === "矢量"; });
           if (n === "05") selectRow("fileTable", function (tr, i) { return i === 2; });
           if (n === "07") selectRow("issueTable", function (tr, i) { return i === 0; });
@@ -963,6 +1561,8 @@
 
   // ------------------------------------------------------------ 初始化
   function init() {
+    state.history = loadHistory();
+    renderHistory();
     bindLogin();
     ["fileTable", "issueTable", "fieldTable", "structTable", "spaceTable", "reportTable"]
       .forEach(bindRowSelect);
@@ -987,9 +1587,23 @@
       });
     });
     $("#btnClear").addEventListener("click", clearResult);
+    $("#btnNewTask").addEventListener("click", function () { $("#zipInput").click(); });
+    $("#btnResumeTask").addEventListener("click", function () { resumeLastHistory(false); });
+    $("#btnHistoryReport").addEventListener("click", function () { resumeLastHistory(true); });
+    $("#btnSpec").addEventListener("click", downloadSpec);
     $("#btnXlsx").addEventListener("click", function () { download("xlsx"); });
     $("#btnTxt").addEventListener("click", function () { download("txt"); });
     $("#btnCopy").addEventListener("click", copySummary);
+    $("#btnFormal").addEventListener("click", openFormalReport);
+    $("#btnGeojson").addEventListener("click", exportProblemGeojson);
+    $("#btnPrintReport").addEventListener("click", printFormalReport);
+    $("#btnCloseReport").addEventListener("click", closeFormalReport);
+    $("#reportModal").addEventListener("click", function (e) {
+      if (e.target === this) closeFormalReport();
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") closeFormalReport();
+    });
     $all(".tab").forEach(function (b, i) {
       b.addEventListener("click", function () { setTab(i); });
     });
@@ -1021,7 +1635,28 @@
       var m = state.map;
       if (m.hover !== -1) { m.hover = -1; drawMap(); }
       var tip = $("#mapTip"); if (tip) tip.style.display = "none";
+      var coord = $("#mapCoords"); if (coord) coord.textContent = "—";
       this.style.cursor = "default";
+    });
+    $all("#mapLayerToggles input").forEach(function (cb) {
+      cb.addEventListener("change", function () {
+        state.map.layers[cb.id.slice(3).toLowerCase()] = cb.checked;
+        updateMapLayerHint();
+        drawMap();
+      });
+    });
+    var mapMode = $("#mapMode");
+    if (mapMode) {
+      mapMode.addEventListener("change", function () {
+        state.map.mode = mapMode.value;
+        updateMapLayerHint();
+        drawMap();
+      });
+    }
+    $all(".issue-step").forEach(function (b) {
+      b.addEventListener("click", function () {
+        focusIssueStep(parseInt(b.getAttribute("data-step"), 10));
+      });
     });
     mapCanvas.addEventListener("wheel", function (e) {
       e.preventDefault();

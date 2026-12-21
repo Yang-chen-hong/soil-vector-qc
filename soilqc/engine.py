@@ -145,12 +145,15 @@ def evaluate(ctx):
     state = {
         "root": root, "info": info,
         "vector_path": vector_path, "table_path": table_path, "pdf_path": pdf_path,
+        "boundary_path": boundary_path, "boundary_geoms": None,
+        "boundary_info": None, "boundary_error": None,
         "layer": None, "table": None, "admin": load_admin_codes(),
         "errors": [],
     }
 
     _check_files(res, state)
     _load_vector(res, state)
+    _load_boundary(state)
     if state["layer"] is not None:
         _check_vector(res, state)
     _load_table(res, state)
@@ -165,6 +168,8 @@ def evaluate(ctx):
         "files": info["all"],
         "paths": {"vector": vector_path, "table": table_path, "pdf": pdf_path,
                   "boundary": boundary_path},
+        "boundary": state.get("boundary_info") or (
+            {"error": state["boundary_error"]} if state.get("boundary_error") else None),
         "vector": _vector_brief(state),
         "table": _table_brief(state),
         "checks": [res[c.code] for c in spec.CHECKS],
@@ -338,6 +343,38 @@ def _load_vector(res, st):
                      "3203", "3204", "3205", "3301", "3401", "3501", "3601", "3701",
                      "4101", "4102", "4201"):
             _set(res, code, "fail", "矢量数据无法解析：%s" % exc)
+
+
+def _load_boundary(st):
+    """读取可选的行政区界线图层，结果供 2201 行政区范围检查使用。"""
+    path = st.get("boundary_path")
+    if not path:
+        return
+    if not os.path.exists(path):
+        st["boundary_error"] = "行政区界线文件不存在"
+        return
+    try:
+        kind, driver = geo_io.detect_format(path)
+        if kind == "unknown":
+            raise RuntimeError("行政区界线格式不支持（需 .gdb、.shp 或 .geojson）")
+        layer_name = geo_io.pick_boundary_layer(path)
+        if not layer_name:
+            raise RuntimeError("行政区界线文件中没有面图层")
+        layer = geo_io.read_layer(path, layer_name)
+        geoms = [g for g in layer.geoms if g is not None and not g.is_empty
+                 and g.geom_type in ("Polygon", "MultiPolygon")]
+        if not geoms:
+            raise RuntimeError("行政区界线图层中没有有效的面要素")
+        st["boundary_geoms"] = geoms
+        st["boundary_info"] = {
+            "layer": layer.name,
+            "features": len(geoms),
+            "epsg": layer.epsg,
+            "crs": layer.crs or "",
+            "path": path,
+        }
+    except Exception as exc:
+        st["boundary_error"] = str(exc)
 
 
 def _check_vector(res, st):
@@ -617,18 +654,35 @@ def _check_topology(res, st, layer):
 
     # 2201 行政区范围
     boundary = st.get("boundary_geoms")
-    if not boundary:
-        _set(res, "2201", "skip", "未提供行政区界线图层，该项需人工确认")
+    boundary_info = st.get("boundary_info") or {}
+    if st.get("boundary_error"):
+        _set(res, "2201", "skip", "行政区界线无法使用：%s" % st["boundary_error"])
+        st["outside_idx"] = set()
+    elif not boundary:
+        _set(res, "2201", "skip", "未提供行政区界线图层，可在数据接入页上传界线后重新检查")
         st["outside_idx"] = set()
     else:
-        out = geo_io.outside_bounds(geoms, boundary, epsg)
-        st["outside_idx"] = set(i for i, _ in out)
-        if out:
-            rows = [{"项目": "越界要素", "说明": "标识码 %s 越界面积占比 %.1f%%" % (
-                _s(layer.records[i].get("BSM")), r * 100)} for i, r in out[:30]]
-            _set(res, "2201", "fail", "%d 个要素超出行政区范围" % len(out), rows)
+        bnd_epsg = boundary_info.get("epsg")
+        crs_ok = (epsg is not None and bnd_epsg is not None and
+                  (epsg == bnd_epsg or (epsg == spec.CRS_EPSG_PRIMARY and bnd_epsg == 4326)))
+        if not crs_ok:
+            if epsg is None:
+                why = "矢量图层未定义坐标系"
+            elif bnd_epsg is None:
+                why = "行政区界线未定义坐标系"
+            else:
+                why = "行政区界线 EPSG:%s 与矢量图层 EPSG:%s 不一致" % (bnd_epsg, epsg)
+            _set(res, "2201", "skip", "%s，无法进行行政区范围比对" % why)
+            st["outside_idx"] = set()
         else:
-            _set(res, "2201", "pass", "全部要素均落在行政区界线内")
+            out = geo_io.outside_bounds(geoms, boundary, epsg)
+            st["outside_idx"] = set(i for i, _ in out)
+            if out:
+                rows = [{"项目": "越界要素", "说明": "标识码 %s 越界面积占比 %.1f%%" % (
+                    _s(layer.records[i].get("BSM")), r * 100)} for i, r in out[:30]]
+                _set(res, "2201", "fail", "%d 个要素超出行政区范围" % len(out), rows)
+            else:
+                _set(res, "2201", "pass", "全部要素均落在行政区界线内")
 
     # 4101 重叠
     total, involved, pairs = geo_io.overlap_stats(geoms, epsg)

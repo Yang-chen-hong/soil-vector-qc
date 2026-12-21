@@ -2,9 +2,11 @@
 (function () {
   "use strict";
 
-  var state = { meta: null, result: null, root: "", token: "", tab: 0, map: { k: 1, x: 0, y: 0, hover: -1, sel: -1, drag: null, _proj: null } };
+  var state = { meta: null, result: null, root: "", token: "", tab: 0,
+    reportStatus: "all", reportQuery: "", reportToken: "",
+    map: { k: 1, x: 0, y: 0, hover: -1, sel: -1, drag: null, _proj: null } };
   var STATUS_TEXT = { pass: "通过", fail: "不通过", warn: "警告", skip: "未执行" };
-  var STATUS_COLOR = { pass: "#3BA269", fail: "#C2544F", warn: "#C69B3C", skip: "#8FAFC9" };
+  var STATUS_COLOR = { pass: "#4BAE76", fail: "#D06D66", warn: "#D2A84A", skip: "#A7C0D6" };
 
   function $(sel) { return document.querySelector(sel); }
   function $all(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
@@ -46,6 +48,37 @@
     $("#statusLeft").textContent = nowTime() + "｜" + msg;
     if (mid !== undefined) $("#statusMid").textContent = "数据源：" + mid;
     $("#statusRight").textContent = nowDate();
+  }
+  function showProgress(percent) {
+    var box = $("#uploadProgress"), bar = $("#uploadBar");
+    if (!box || !bar) return;
+    box.classList.add("show");
+    bar.style.width = Math.max(0, Math.min(100, percent)) + "%";
+  }
+  function hideProgress() {
+    var box = $("#uploadProgress"), bar = $("#uploadBar");
+    if (box) box.classList.remove("show");
+    if (bar) bar.style.width = "0%";
+  }
+  function xhrUpload(url, file, headers, onProgress) {
+    return new Promise(function (resolve, reject) {
+      var xhr = new XMLHttpRequest();
+      xhr.open("POST", url);
+      Object.keys(headers || {}).forEach(function (k) { xhr.setRequestHeader(k, headers[k]); });
+      xhr.upload.onprogress = function (e) {
+        if (onProgress && e.lengthComputable) onProgress(e.loaded / e.total);
+      };
+      xhr.onload = function () {
+        var data = null;
+        try { data = JSON.parse(xhr.responseText); }
+        catch (e) { data = { error: "服务返回异常（HTTP " + xhr.status + "）" }; }
+        if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+        else reject(new Error((data && data.error) || ("上传失败（HTTP " + xhr.status + "）")));
+      };
+      xhr.onerror = function () { reject(new Error("网络错误，上传中断")); };
+      xhr.onabort = function () { reject(new Error("上传已取消")); };
+      xhr.send(file);
+    });
   }
 
   // ------------------------------------------------------------ 页签
@@ -113,6 +146,22 @@
     setStatus("已清空评估结果", "未载入");
   }
 
+  function updateBoundaryUi(r) {
+    var btn = $("#btnBoundary"), line = $("#boundaryLine");
+    var hasResult = !!(r && r.checks && r.checks.length);
+    if (btn) btn.disabled = !hasResult;
+    if (!line) return;
+    var b = r && r.boundary;
+    if (b && b.error) {
+      line.textContent = "行政区界线无法使用：" + b.error;
+    } else if (b) {
+      line.textContent = "已提供界线：" + (b.layer || "面图层") + "（" + (b.features || 0) +
+        " 个面要素，EPSG:" + (b.epsg || "?") + "）";
+    } else {
+      line.textContent = hasResult ? "未提供界线时，2201 显示“未执行”" : "载入报送数据后可补充行政区界线（2201）";
+    }
+  }
+
   // ------------------------------------------------------------ 渲染
   function renderAll() {
     var r = state.result;
@@ -124,18 +173,91 @@
     if (state.tab === 2) drawMap();
   }
 
-  function rows(tbody, list) {
-    tbody.innerHTML = list.map(function (cells) {
+  function rows(tbody, list, placeholder) {
+    if (!tbody) return;
+    if ((!list || !list.length) && placeholder) {
+      var table = tbody.parentNode;
+      var cols = table && table.querySelectorAll ? table.querySelectorAll("thead th").length : 1;
+      tbody.innerHTML = '<tr class="tbl-empty-row"><td colspan="' + (cols || 1) + '">' +
+        esc(placeholder) + "</td></tr>";
+      return;
+    }
+    tbody.innerHTML = (list || []).map(function (cells) {
       return "<tr>" + cells.map(function (c) {
+        var html = "", title = "";
         if (c && typeof c === "object") {
+          title = c.text == null ? "" : String(c.text);
           if (c.tag) {
-            return '<td><span class="tag ' + c.tag + '">' + esc(c.text) + "</span></td>";
+            html = '<span class="tag ' + c.tag + '">' + esc(c.text) + "</span>";
+          } else if (c.color) {
+            html = '<span style="color:' + esc(c.color) + '">' + esc(c.text) + "</span>";
+          } else {
+            html = esc(c.text);
           }
-          return '<td style="color:' + (c.color || "") + '">' + esc(c.text) + "</td>";
+        } else {
+          title = c == null ? "" : String(c);
+          html = esc(c);
         }
-        return "<td>" + esc(c) + "</td>";
+        return "<td" + (title ? ' title="' + esc(title) + '"' : "") + ">" + html + "</td>";
       }).join("") + "</tr>";
     }).join("");
+  }
+
+  // ------------------------------------------------------------ 表筛选与定位
+  function applyReportFilter() {
+    var rows = $all("#reportTable tbody tr");
+    var q = (state.reportQuery || "").trim().toLowerCase();
+    var total = 0, shown = 0;
+    rows.forEach(function (tr) {
+      if (tr.classList.contains("tbl-empty-row")) return;
+      total++;
+      var statusTxt = tr.cells[3] ? tr.cells[3].textContent.trim() : "";
+      var statusOk = state.reportStatus === "all" ||
+        statusTxt === STATUS_TEXT[state.reportStatus];
+      var queryOk = !q || tr.textContent.toLowerCase().indexOf(q) >= 0;
+      var ok = statusOk && queryOk;
+      tr.style.display = ok ? "" : "none";
+      if (ok) shown++;
+    });
+    var empty = $("#reportFilterEmpty");
+    if (empty) empty.classList.toggle("show", total > 0 && shown === 0);
+  }
+  function setReportFilter(status, query) {
+    state.reportStatus = status || "all";
+    if (query !== undefined) state.reportQuery = query;
+    $all("#reportFilter .chip").forEach(function (c) {
+      var on = c.getAttribute("data-status") === state.reportStatus;
+      c.classList.toggle("active", on);
+      c.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    applyReportFilter();
+  }
+  function clearReportFilter() {
+    state.reportStatus = "all";
+    state.reportQuery = "";
+    var inp = $("#reportSearch");
+    if (inp) inp.value = "";
+    $all("#reportFilter .chip").forEach(function (c) {
+      var on = c.getAttribute("data-status") === "all";
+      c.classList.toggle("active", on);
+      c.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    applyReportFilter();
+  }
+  function locateCheck(code) {
+    setTab(3);
+    clearReportFilter();
+    var target = null;
+    $all("#reportTable tbody tr").forEach(function (tr) {
+      if (tr.cells[0] && tr.cells[0].textContent.trim() === code) target = tr;
+    });
+    if (!target) { setStatus("未找到检查项 " + code); return; }
+    $all("#reportTable tbody tr").forEach(function (tr) { tr.classList.remove("sel", "flash"); });
+    target.classList.add("sel");
+    void target.offsetWidth;
+    target.classList.add("flash");
+    target.scrollIntoView({ block: "center" });
+    setStatus("已定位到检查项 " + code);
   }
   function bindRowSelect(tableId) {
     var tb = $("#" + tableId + " tbody");
@@ -143,7 +265,7 @@
     tb.dataset.bound = "1";
     tb.addEventListener("click", function (e) {
       var tr = e.target.closest("tr");
-      if (!tr) return;
+      if (!tr || tr.classList.contains("tbl-empty-row")) return;
       $all("#" + tableId + " tbody tr").forEach(function (x) { x.classList.remove("sel"); });
       tr.classList.add("sel");
     });
@@ -169,6 +291,8 @@
     });
     rows($("#fileTable tbody"), list);
     bindRowSelect("fileTable");
+    var fileScroll = $("#fileScroll");
+    if (fileScroll) fileScroll.classList.toggle("empty", !list.length);
 
     var v = r.vector, s = r.summary || {};
     $("#stLayer").textContent = v ? "1" : "0";
@@ -191,13 +315,25 @@
     $("#cWarn").textContent = s.warn || 0;
     $("#cFail").textContent = s.fail || 0;
 
-    var issues = (r.checks || []).filter(function (c) { return c.status === "fail"; });
-    if (!issues.length) issues = (r.checks || []).filter(function (c) { return c.status === "warn"; });
-    var issueRows = issues.slice(0, 6).map(function (c) {
-      return [{ text: c.code, tag: "fail" }, { text: c.content.slice(0, 22) }];
+    var issueRows = [];
+    if (checked) {
+      var issues = (r.checks || []).filter(function (c) { return c.status === "fail"; });
+      if (!issues.length) issues = (r.checks || []).filter(function (c) { return c.status === "warn"; });
+      issueRows = issues.slice(0, 6).map(function (c) {
+        return [{ text: c.code, tag: c.status === "warn" ? "warn" : "fail" }, { text: c.content }];
+      });
+      if (!issueRows.length) issueRows = [["—", "未发现不通过或警告项"]];
+    }
+    rows($("#issueTable tbody"), issueRows, "完成检查后显示主要问题");
+    $all("#issueTable tbody tr").forEach(function (tr) {
+      if (tr.classList.contains("tbl-empty-row")) return;
+      var code = tr.cells[0] ? tr.cells[0].textContent.trim() : "";
+      if (!code || code === "—") return;
+      tr.setAttribute("data-code", code);
+      tr.title = "在评估报告中定位检查项 " + code;
+      tr.addEventListener("click", function () { locateCheck(code); });
     });
-    if (!issueRows.length && checked) issueRows = [["—", "未发现不通过或警告项"]];
-    rows($("#issueTable tbody"), issueRows);
+    updateBoundaryUi(r);
   }
 
   // ------------------------------------------------------------ 02 结构
@@ -216,6 +352,8 @@
     }
     rows($("#fieldTable tbody"), list);
     bindRowSelect("fieldTable");
+    var fieldScroll = $("#fieldScroll");
+    if (fieldScroll) fieldScroll.classList.toggle("empty", !(r.checks && r.checks.length));
 
     var cats = {};
     (r.checks || []).forEach(function (c) {
@@ -229,7 +367,7 @@
     var bars = Object.keys(cats).map(function (k) {
       var tot = cats[k][0], ok = cats[k][1];
       return { label: short[k] || k.slice(0, 6), pct: tot ? ok / tot * 100 : 0,
-               color: ok === tot ? "#3BA269" : (ok ? "#C69B3C" : "#C2544F"),
+               color: ok === tot ? "#4BAE76" : (ok ? "#D2A84A" : "#D06D66"),
                text: ok + "/" + tot };
     });
     $("#barChart").innerHTML = bars.length ? bars.map(function (b) {
@@ -237,14 +375,14 @@
         '<div class="bar-track"><div class="bar-fill" style="width:' + b.pct.toFixed(1) +
         "%;background:" + b.color + '"></div></div>' +
         '<span class="bar-val">' + esc(b.text) + "</span></div>";
-    }).join("") : '<div class="ph" style="margin:auto">暂无数据</div>';
+    }).join("") : '<div class="ph" style="margin:auto">载入数据后显示分类通过率</div>';
 
     var checkRows = (r.checks || []).filter(function (c) { return c.code[0] === "3"; })
       .map(function (c) {
-        return [c.code, c.content.slice(0, 26),
+        return [c.code, c.content,
                 { text: STATUS_TEXT[c.status], tag: c.status }];
       });
-    rows($("#structTable tbody"), checkRows);
+    rows($("#structTable tbody"), checkRows, "载入数据后显示结构检查结果");
     bindRowSelect("structTable");
   }
   function shortType(t) {
@@ -268,10 +406,10 @@
     $("#spSliver").textContent = (byCode["4201"] || {}).count || 0;
     var checkRows = (r.checks || []).filter(function (c) { return "24".indexOf(c.code[0]) >= 0; })
       .map(function (c) {
-        return [c.code, c.content.slice(0, 26),
+        return [c.code, c.content,
                 { text: STATUS_TEXT[c.status], tag: c.status }];
       });
-    rows($("#spaceTable tbody"), checkRows);
+    rows($("#spaceTable tbody"), checkRows, "载入数据后显示空间检查结果");
     bindRowSelect("spaceTable");
     $("#spaceExtra").textContent = v
       ? "坐标系 " + (v.crs || "—") + "；要素 " + v.features + " 个；椭球面积合计 " +
@@ -279,6 +417,8 @@
       : "";
     var preview = r.preview || [];
     $("#mapHint").textContent = preview.length ? (preview.length + " 个地块") : "";
+    var mapWrap = $("#mapCanvas").parentElement;
+    if (mapWrap) mapWrap.classList.toggle("has-data", preview.length > 0);
 
     // 问题地块清单
     var issuePolys = [];
@@ -299,7 +439,7 @@
                   tag: p.status === "fail" ? "fail" : "warn" }];
       });
     }
-    rows($("#parcelIssueTable tbody"), issueRows);
+    rows($("#parcelIssueTable tbody"), issueRows, "载入数据后显示异常地块");
     var trs = $all("#parcelIssueTable tbody tr");
     trs.forEach(function (tr, i) {
       if (issuePolys.length && i < issuePolys.length) {
@@ -332,10 +472,13 @@
     ctx.clearRect(0, 0, W, H);
     var polys = mapPolys();
     var m = state.map;
+    // 底纹网格（空态也保留，作为示意图的底图）
+    ctx.strokeStyle = "rgba(130,170,210,0.09)"; ctx.lineWidth = 1;
+    for (var gi = 1; gi < 6; gi++) {
+      ctx.beginPath(); ctx.moveTo(W * gi / 6, 0); ctx.lineTo(W * gi / 6, H); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, H * gi / 6); ctx.lineTo(W, H * gi / 6); ctx.stroke();
+    }
     if (!polys.length) {
-      ctx.fillStyle = "#6E8499"; ctx.font = "13px 'Microsoft YaHei UI'";
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText("尚未载入矢量数据", W / 2, H / 2);
       m._proj = null;
       return;
     }
@@ -354,13 +497,6 @@
     function txPt(x, y) { return [tx + (x - cLon) * scale, ty - (y - cLat) * scale]; }
     m._proj = { W: W, H: H, tx: tx, ty: ty, scale: scale, cLon: cLon, cLat: cLat };
 
-    // 底纹网格
-    ctx.strokeStyle = "rgba(120,160,200,0.07)"; ctx.lineWidth = 1;
-    for (var i = 1; i < 6; i++) {
-      ctx.beginPath(); ctx.moveTo(W * i / 6, 0); ctx.lineTo(W * i / 6, H); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, H * i / 6); ctx.lineTo(W, H * i / 6); ctx.stroke();
-    }
-
     // 地块
     polys.forEach(function (p, idx) {
       ctx.beginPath();
@@ -377,14 +513,14 @@
         ctx.closePath();
       });
       var st = p.status || "ok";
-      var style = { ok: ["rgba(46,155,198,0.17)", "#2E9BC6"],
-                    fail: ["rgba(194,84,79,0.24)", "#C2544F"],
-                    warn: ["rgba(198,155,60,0.22)", "#C69B3C"] }[st] ||
-                  ["rgba(46,155,198,0.17)", "#2E9BC6"];
+      var style = { ok: ["rgba(53,166,209,0.20)", "#35A6D1"],
+                    fail: ["rgba(208,109,102,0.27)", "#D06D66"],
+                    warn: ["rgba(210,168,74,0.25)", "#D2A84A"] }[st] ||
+                  ["rgba(53,166,209,0.20)", "#35A6D1"];
       var sel = idx === m.sel;
       var hov = idx === m.hover;
-      ctx.fillStyle = sel ? (st === "ok" ? "rgba(46,155,198,0.32)" :
-                            (st === "fail" ? "rgba(194,84,79,0.36)" : "rgba(198,155,60,0.34)")) : style[0];
+      ctx.fillStyle = sel ? (st === "ok" ? "rgba(53,166,209,0.36)" :
+                            (st === "fail" ? "rgba(208,109,102,0.40)" : "rgba(210,168,74,0.38)")) : style[0];
       ctx.fill("evenodd");
       ctx.strokeStyle = style[1];
       ctx.lineWidth = sel ? 2.4 : (hov ? 1.8 : 1.1);
@@ -397,8 +533,8 @@
         (p.outer || []).forEach(function (pt) { cx += pt[0]; cy += pt[1]; n++; });
         if (n) {
           var q = txPt(cx / n, cy / n);
-          ctx.fillStyle = "rgba(200,222,242,0.78)";
-          ctx.font = "10px Consolas, monospace";
+          ctx.fillStyle = "rgba(210,228,246,0.86)";
+          ctx.font = "11px Consolas, monospace";
           ctx.textAlign = "center"; ctx.textBaseline = "middle";
           ctx.fillText(String((p.i || 0) + 1).padStart(2, "0"), q[0], q[1]);
         }
@@ -413,11 +549,11 @@
       var px = candidates[ci] * degPerM * scale;
       if (px >= 40 && px <= 130) { barPx = px; barText = candidates[ci] + " m"; break; }
     }
-    ctx.strokeStyle = "#6E8499"; ctx.lineWidth = 1;
+    ctx.strokeStyle = "#93A9BE"; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(W - 20 - barPx, H - 14); ctx.lineTo(W - 20, H - 14); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(W - 20 - barPx, H - 18); ctx.lineTo(W - 20 - barPx, H - 10); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(W - 20, H - 18); ctx.lineTo(W - 20, H - 10); ctx.stroke();
-    ctx.fillStyle = "#6E8499"; ctx.font = "11px 'Microsoft YaHei UI'";
+    ctx.fillStyle = "#93A9BE"; ctx.font = "12px 'Microsoft YaHei UI'";
     ctx.textAlign = "right"; ctx.fillText(barText, W - 20, H - 22);
   }
 
@@ -559,7 +695,7 @@
   function renderReport(r) {
     var s = r.summary || {};
     var verdict = s.verdict || "—";
-    var color = { "符合要求": "#3BA269", "基本符合，需完善": "#C69B3C" }[verdict] || "#C2544F";
+    var color = { "符合要求": "#4BAE76", "基本符合，需完善": "#D2A84A" }[verdict] || "#D06D66";
     var score = s.score || 0;
     var C = 515.2;
     var fg = $("#ringFg");
@@ -573,7 +709,7 @@
       p2.className = "pill " + st; p2.textContent = verdict;
     } else {
       fg.style.strokeDashoffset = C;
-      fg.style.stroke = "#36506A";
+      fg.style.stroke = "#3D5871";
       $("#ringScore").textContent = "—";
       $("#ringVerdict").textContent = "待检查";
       var p3 = $("#verdictPill2");
@@ -585,12 +721,34 @@
     $("#rSkip").textContent = s.skip || 0;
 
     var list = (r.checks || []).map(function (c) {
-      return [c.code, c.cat.replace("检查", ""), c.content.slice(0, 28),
+      return [c.code, c.cat.replace("检查", ""), c.content,
               { text: STATUS_TEXT[c.status], tag: c.status },
-              (c.detail || "").slice(0, 30)];
+              c.detail || ""];
     });
-    rows($("#reportTable tbody"), list);
+    var hasChecks = !!(r.checks && r.checks.length);
+    rows($("#reportTable tbody"), list, "完成检查后显示评估结果");
     bindRowSelect("reportTable");
+    var reportScroll = $("#reportScroll");
+    if (reportScroll) reportScroll.classList.toggle("empty", !hasChecks);
+    var filter = $("#reportFilter");
+    if (filter) filter.classList.toggle("show", hasChecks);
+    $("#fnAll").textContent = hasChecks ? (r.checks || []).length : 0;
+    $("#fnPass").textContent = hasChecks ? (s.pass || 0) : 0;
+    $("#fnWarn").textContent = hasChecks ? (s.warn || 0) : 0;
+    $("#fnFail").textContent = hasChecks ? (s.fail || 0) : 0;
+    $("#fnSkip").textContent = hasChecks ? (s.skip || 0) : 0;
+    var reportCount = $("#reportCount");
+    if (reportCount) reportCount.textContent = hasChecks ? ("共 " + (r.checks || []).length + " 项") : "全 35 项";
+    if (state.reportToken !== (r.token || "")) {
+      state.reportToken = r.token || "";
+      clearReportFilter();
+    } else {
+      applyReportFilter();
+    }
+    if (!hasChecks) {
+      var filterEmpty = $("#reportFilterEmpty");
+      if (filterEmpty) filterEmpty.classList.remove("show");
+    }
   }
 
   // ------------------------------------------------------------ 导出
@@ -677,14 +835,18 @@
       setStatus("压缩包超过 " + meta.max_upload_mb + " MB 上限");
       return;
     }
-    setStatus("正在上传并检查：" + file.name + " …");
-    fetch("/api/upload", {
-      method: "POST",
-      headers: { "Content-Type": "application/zip", "X-File-Name": encodeURIComponent(file.name) },
-      body: file
-    }).then(function (resp) {
-      return resp.json().then(function (r) { return r; });
+    setStatus("正在上传：" + file.name + "（0%）");
+    showProgress(0);
+    xhrUpload("/api/upload", file, {
+      "Content-Type": "application/zip",
+      "X-File-Name": encodeURIComponent(file.name)
+    }, function (ratio) {
+      var pct = Math.round(ratio * 100);
+      showProgress(pct);
+      if (pct >= 100) setStatus("上传完成，正在检查：" + file.name + "…");
+      else setStatus("正在上传：" + file.name + "（" + pct + "%）");
     }).then(function (r) {
+      hideProgress();
       if (!r || r.error) { setStatus((r && r.error) || "上传失败"); return; }
       state.result = r;
       state.root = r.root || "";
@@ -693,7 +855,43 @@
       var s = r.summary || {};
       setStatus("评估完成：" + s.verdict + "（" + s.score + " 分）", r.display_root || file.name);
     }).catch(function (e) {
-      setStatus("上传失败：" + e);
+      hideProgress();
+      setStatus("上传失败：" + e.message);
+    });
+  }
+
+  function uploadBoundary(file) {
+    if (!file) return;
+    if (!state.token) { setStatus("请先载入报送数据，再上传行政区界线"); return; }
+    var isZip = /\.zip$/i.test(file.name);
+    var isJson = /\.json$/i.test(file.name);
+    var ctype = isZip ? "application/zip" : (isJson ? "application/json" : "application/geo+json");
+    setStatus("正在上传行政区界线：" + file.name + "（0%）");
+    showProgress(0);
+    xhrUpload("/api/boundary", file, {
+      "Content-Type": ctype,
+      "X-File-Name": encodeURIComponent(file.name),
+      "X-Job-Token": state.token
+    }, function (ratio) {
+      var pct = Math.round(ratio * 100);
+      showProgress(pct);
+      if (pct >= 100) setStatus("界线上传完成，正在比对…");
+      else setStatus("正在上传行政区界线：" + file.name + "（" + pct + "%）");
+    }).then(function (r) {
+      hideProgress();
+      if (!r || r.error) { setStatus((r && r.error) || "行政区界线上传失败"); return; }
+      state.result = r;
+      state.root = r.root || state.root;
+      state.token = r.token || state.token;
+      renderAll();
+      var c = (r.checks || []).filter(function (x) { return x.code === "2201"; })[0] || {};
+      var label = r.display_root || state.root.split(/[\\/]/).pop();
+      if (c.status === "pass") setStatus("行政区界线已载入，2201 检查通过", label);
+      else if (c.status === "fail") setStatus("行政区界线已载入，" + (c.detail || "存在越界要素"), label);
+      else setStatus("行政区界线已载入，" + (c.detail || "2201 未执行"), label);
+    }).catch(function (e) {
+      hideProgress();
+      setStatus("行政区界线上传失败：" + e.message);
     });
   }
 
@@ -775,6 +973,12 @@
       this.value = "";
       uploadZip(f);
     });
+    $("#btnBoundary").addEventListener("click", function () { $("#boundaryInput").click(); });
+    $("#boundaryInput").addEventListener("change", function () {
+      var f = this.files && this.files[0];
+      this.value = "";
+      uploadBoundary(f);
+    });
     $("#btnPick").addEventListener("click", function () {
       setStatus("正在选择报送目录…");
       api("/api/pick-dir", {}).then(function (r) {
@@ -789,6 +993,26 @@
     $all(".tab").forEach(function (b, i) {
       b.addEventListener("click", function () { setTab(i); });
     });
+    $all("[data-goto]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var idx = parseInt(b.getAttribute("data-goto"), 10);
+        setTab(isNaN(idx) ? 0 : idx);
+      });
+    });
+    var reportFilter = $("#reportFilter");
+    if (reportFilter) {
+      reportFilter.addEventListener("click", function (e) {
+        var chip = e.target.closest(".chip");
+        if (!chip) return;
+        setReportFilter(chip.getAttribute("data-status") || "all", state.reportQuery);
+      });
+    }
+    var reportSearch = $("#reportSearch");
+    if (reportSearch) {
+      reportSearch.addEventListener("input", function () {
+        setReportFilter(state.reportStatus, reportSearch.value);
+      });
+    }
     var mapCanvas = $("#mapCanvas");
     mapCanvas.addEventListener("mousemove", onMapMove);
     mapCanvas.addEventListener("mousedown", onMapDown);

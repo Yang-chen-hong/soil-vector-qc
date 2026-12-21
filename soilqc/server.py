@@ -13,6 +13,7 @@ SOILQC_PUBLIC=1，此时关闭"选择服务器本机目录"能力，只允许浏
   POST /api/check              检查指定路径（仅本地模式）
   POST /api/load-sample        检查自带样例
   POST /api/upload             上传 .zip 后检查
+  POST /api/boundary           为当前结果补充行政区界线并重新检查
   POST /api/export             导出评估记录 / 报告
 """
 import json
@@ -41,7 +42,7 @@ MAX_FILES = 5000
 JOB_TTL = int(os.environ.get("SOILQC_JOB_TTL_HOURS", "6")) * 3600
 CHUNK = 64 * 1024
 
-CACHE = {}          # token -> {root, result, ts}
+CACHE = {}          # token -> {root, result, ts, work_dir, boundary}
 CACHE_LOCK = threading.Lock()
 
 
@@ -102,10 +103,11 @@ def list_samples():
 
 
 # ---------------------------------------------------------------- 任务缓存
-def remember(result, root, token=None):
+def remember(result, root, token=None, work_dir=None, boundary=None):
     token = token or ("job:" + uuid.uuid4().hex[:12])
     with CACHE_LOCK:
-        CACHE[token] = {"root": root, "result": result, "ts": time.time()}
+        CACHE[token] = {"root": root, "result": result, "ts": time.time(),
+                        "work_dir": work_dir, "boundary": boundary}
     result["token"] = token
     return token
 
@@ -120,7 +122,12 @@ def cleanup_jobs():
                 expired.append(token)
         for token in expired:
             CACHE.pop(token, None)
-        live_roots = set(os.path.abspath(v["root"]) for v in CACHE.values())
+        live_roots = set()
+        for v in CACHE.values():
+            if v.get("root"):
+                live_roots.add(os.path.abspath(v["root"]))
+            if v.get("work_dir"):
+                live_roots.add(os.path.abspath(v["work_dir"]))
     if os.path.isdir(UPLOAD_ROOT):
         for name in os.listdir(UPLOAD_ROOT):
             d = os.path.join(UPLOAD_ROOT, name)
@@ -172,6 +179,27 @@ def find_report_root(base):
             if best is None or depth < best[0]:
                 best = (depth, dirpath)
     return best[1] if best else None
+
+
+def find_boundary_path(base):
+    """在解压目录中查找行政区界线 Dataset：.gdb 优先，其次 .shp、.geojson、.json。"""
+    cands = []
+    for dirpath, dirnames, filenames in os.walk(base):
+        for d in dirnames:
+            if d.lower().endswith(".gdb"):
+                cands.append((0, os.path.join(dirpath, d)))
+        for f in filenames:
+            low = f.lower()
+            if low.endswith(".shp"):
+                cands.append((1, os.path.join(dirpath, f)))
+            elif low.endswith(".geojson"):
+                cands.append((2, os.path.join(dirpath, f)))
+            elif low.endswith(".json"):
+                cands.append((3, os.path.join(dirpath, f)))
+    if not cands:
+        return None
+    cands.sort(key=lambda item: item[0])
+    return cands[0][1]
 
 
 def extract_zip(zip_path, dest):
@@ -290,6 +318,8 @@ class Handler(BaseHTTPRequestHandler):
         route = urllib.parse.urlparse(self.path).path
         if route == "/api/upload":
             return self.handle_upload()
+        if route == "/api/boundary":
+            return self.handle_boundary()
         try:
             data = self._read_body()
         except ValueError as exc:
@@ -376,13 +406,109 @@ class Handler(BaseHTTPRequestHandler):
             if not root:
                 raise ValueError("压缩包中未找到报送目录（需同时含 .gdb、.xls/.xlsx、.pdf）")
             result = engine.evaluate({"root": root})
-            token = remember(result, root, "job:" + jid)
+            token = remember(result, root, "job:" + jid, work_dir=job_dir)
             result["display_root"] = os.path.basename(root)
             result["uploaded"] = base_name + ".zip"
             return self._json(result)
         except Exception as exc:
             shutil.rmtree(job_dir, ignore_errors=True)
             return self._json({"error": "上传检查失败：%s" % exc})
+
+    # ---------------- 行政区界线（可选，用于 2201）
+    def handle_boundary(self):
+        cleanup_jobs()
+        token = self.headers.get("X-Job-Token") or ""
+        with CACHE_LOCK:
+            item = CACHE.get(token)
+        if not item:
+            return self._json({"error": "任务已过期或不存在，请先载入报送数据"})
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0:
+            return self._json({"error": "未收到行政区界线文件"})
+        if length > MAX_UPLOAD:
+            return self._json({"error": "行政区界线文件过大，上限 %d MB" % (MAX_UPLOAD // 1048576)})
+
+        raw_name = ""
+        try:
+            raw_name = urllib.parse.unquote(self.headers.get("X-File-Name") or "")
+        except Exception:
+            pass
+        base_name = _safe_name(raw_name or "boundary.geojson")
+        ext = os.path.splitext(base_name)[1].lower()
+        if ext not in (".zip", ".geojson", ".json"):
+            return self._json({"error": "行政区界线支持 .zip（内含 .gdb、.shp 或 .geojson）或 .geojson 文件"})
+
+        work_dir = item.get("work_dir")
+        if not work_dir or not os.path.isdir(work_dir):
+            work_dir = os.path.join(UPLOAD_ROOT, "session_" + uuid.uuid4().hex[:12])
+            try:
+                os.makedirs(work_dir, exist_ok=True)
+            except Exception as exc:
+                return self._json({"error": "无法创建界线临时目录：%s" % exc})
+            with CACHE_LOCK:
+                cur = CACHE.get(token)
+                if not cur:
+                    return self._json({"error": "任务已过期或不存在，请先载入报送数据"})
+                cur["work_dir"] = work_dir
+                item = cur
+
+        boundary_dir = os.path.join(work_dir, "bnd_" + uuid.uuid4().hex[:10])
+        os.makedirs(boundary_dir, exist_ok=True)
+        target = os.path.join(boundary_dir, base_name)
+        try:
+            remain = length
+            with open(target, "wb") as fh:
+                while remain > 0:
+                    chunk = self.rfile.read(min(CHUNK, remain))
+                    if not chunk:
+                        break
+                    fh.write(chunk)
+                    remain -= len(chunk)
+            if remain > 0:
+                raise ValueError("上传中断，收到 %d / %d 字节" % (length - remain, length))
+            if ext == ".zip":
+                data_dir = os.path.join(boundary_dir, "data")
+                os.makedirs(data_dir, exist_ok=True)
+                extract_zip(target, data_dir)
+                try:
+                    os.remove(target)
+                except OSError:
+                    pass
+                boundary_path = find_boundary_path(data_dir)
+                if not boundary_path:
+                    raise ValueError("压缩包中未找到 .gdb、.shp 或 .geojson 界线数据")
+            else:
+                boundary_path = target
+
+            root = item["root"]
+            old_result = item.get("result") or {}
+            result = engine.evaluate({"root": root, "boundary": boundary_path})
+            if result.get("boundary") and result["boundary"].get("error"):
+                raise ValueError("行政区界线无法读取：%s" % result["boundary"]["error"])
+            for key in ("display_root", "uploaded"):
+                if key in old_result:
+                    result[key] = old_result[key]
+            with CACHE_LOCK:
+                cur = CACHE.get(token)
+                if cur:
+                    cur.update({"root": root, "result": result, "ts": time.time(),
+                                "work_dir": work_dir, "boundary": boundary_path})
+            result["token"] = token
+            result["boundary_uploaded"] = base_name
+            # 新界线已经生效，删除该任务之前上传的界线目录
+            try:
+                for nm in os.listdir(work_dir):
+                    if nm.startswith("bnd_") and nm != os.path.basename(boundary_dir):
+                        shutil.rmtree(os.path.join(work_dir, nm), ignore_errors=True)
+            except OSError:
+                pass
+            return self._json(result)
+        except Exception as exc:
+            shutil.rmtree(boundary_dir, ignore_errors=True)
+            return self._json({"error": "界线检查失败：%s" % exc})
 
     # ---------------- 导出
     def handle_export(self, data):

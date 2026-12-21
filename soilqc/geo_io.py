@@ -169,6 +169,23 @@ def pick_layer(path, preferred=None):
     return names[0]
 
 
+def pick_boundary_layer(path):
+    """选取行政区界线面图层；优先图层名含“界线/行政区/boundary”，否则取面要素最多的面图层。"""
+    layers = list_layers(path)
+    if not layers:
+        return None
+    polys = [l for l in layers if "polygon" in (l.get("geometry_type") or "").lower()]
+    if not polys:
+        return None
+    keys = ("界线", "行政区", "区划", "boundary", "xzq", "admin")
+    for l in polys:
+        name = (l.get("name") or "").lower()
+        if any(k in name for k in keys):
+            return l["name"]
+    polys.sort(key=lambda l: int(l.get("features") or 0), reverse=True)
+    return polys[0]["name"]
+
+
 # ------------------------------------------------------------------ 几何口径
 def _sine_projection(geom, lon0=None, lat0=None):
     """以 (lon0, lat0) 为原点的等积正弦投影，返回米制几何。"""
@@ -318,9 +335,11 @@ def outside_bounds(geoms, boundary_geoms, epsg):
         pairs = [(i, g) for i, g in enumerate(geoms) if g is not None and not g.is_empty]
         bnd_parts = [g for g in boundary_geoms if g is not None and not g.is_empty]
     else:
-        zero = [None] * len(geoms)
+        # 经纬度数据：要素与界线必须使用同一投影原点和比例。
+        # 这里按原始经纬度计算原点，再与 metric_geometries 的投影保持一致。
         pairs = metric_geometries(geoms, epsg, extra=boundary_geoms)
-        boxes = [g.bounds for _, g in pairs] + [g.bounds for g in boundary_geoms if g is not None]
+        raw_geoms = [g for g in geoms if g is not None and not g.is_empty]
+        boxes = [g.bounds for g in raw_geoms] + [g.bounds for g in boundary_geoms if g is not None and not g.is_empty]
         minx = min(b[0] for b in boxes); miny = min(b[1] for b in boxes)
         maxx = max(b[2] for b in boxes); maxy = max(b[3] for b in boxes)
         lon0 = (minx + maxx) / 2.0

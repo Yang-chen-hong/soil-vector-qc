@@ -28,6 +28,15 @@ def build_text(result):
     lines.append("数据表　：%s" % (paths.get("table") or "未提供"))
     lines.append("矢量数据：%s" % (paths.get("vector") or "未提供"))
     lines.append("说明文件：%s" % (paths.get("pdf") or "未提供"))
+    b = result.get("boundary") or {}
+    if b and b.get("error"):
+        lines.append("行政区界线：无法使用（%s）" % b["error"])
+    elif b:
+        lines.append("行政区界线：%s（图层 %s，%d 个面要素，EPSG:%s）" % (
+            paths.get("boundary") or "未提供", b.get("layer") or "—",
+            b.get("features") or 0, b.get("epsg") or "未定义"))
+    else:
+        lines.append("行政区界线：未提供")
     lines.append("-" * 46)
     if v:
         lines.append("图层：%s / %s / 要素 %d 个 / 字段 %d 个"
@@ -161,6 +170,9 @@ def write_workbook(result, path):
         ("坐标系", v.get("crs", "")),
         ("地块面积合计(m²)", v.get("total_area_m2", 0)),
         ("数据表记录数", t.get("n", 0)),
+        ("行政区界线", (result.get("paths") or {}).get("boundary") or "未提供"),
+        ("界线图层", (result.get("boundary") or {}).get("layer", "")),
+        ("界线要素数", (result.get("boundary") or {}).get("features", "")),
     ]
     ws3.append(["项目", "内容"])
     for k, val in rows:

@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>建设用地土壤环境质量数据质量评估系统</title>
+<meta name="theme-color" content="#071019">
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
@@ -21,6 +23,8 @@
   <symbol id="ic-parcel" viewBox="0 0 24 24"><path d="M4 6l8-3 8 3v12l-8 3-8-3V6Z"/><path d="M4 6l8 3 8-3"/><path d="M12 9v12"/></symbol>
   <symbol id="ic-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></symbol>
   <symbol id="ic-ruler" viewBox="0 0 24 24"><path d="M3 17 17 3l4 4L7 21l-4-4Z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></symbol>
+  <symbol id="ic-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="ic-boundary" viewBox="0 0 24 24"><path d="M4 5v14"/><path d="M4 7h6l3 3h7v9H4"/><path d="M13 7l2-2h5v10"/></symbol>
 </svg>
 
 <!-- 登录 -->
@@ -98,29 +102,53 @@
       <div class="panel-head"><span class="pt">报送数据源</span><span class="ph" id="srcHint">上传</span></div>
       <input id="pathInput" class="path-input" readonly placeholder="尚未载入报送目录">
       <input type="file" id="zipInput" accept=".zip,application/zip" hidden>
+      <input type="file" id="boundaryInput" accept=".zip,.geojson,.json,application/zip,application/geo+json,application/json" hidden>
       <button class="btn primary" id="btnUpload"><svg class="bi"><use href="#ic-upload"/></svg>上传报送目录（zip）</button>
+      <div class="progress" id="uploadProgress" aria-hidden="true"><div class="progress-bar" id="uploadBar"></div></div>
       <button class="btn ghost" id="btnPick"><svg class="bi"><use href="#ic-folder"/></svg>选择本机目录</button>
+      <button class="btn ghost" id="btnBoundary" disabled><svg class="bi"><use href="#ic-boundary"/></svg>上传行政区界线（可选）</button>
+      <div class="hint-line boundary-line" id="boundaryLine">未提供界线时，2201 显示“未执行”</div>
       <button class="btn ghost" id="btnClear"><svg class="bi"><use href="#ic-trash"/></svg>清空当前结果</button>
       <div class="hint-line" id="uploadHint">把报送目录（含 .gdb 文件夹、.xls、.pdf）打成 .zip 后上传</div>
       <div class="fill"></div>
     </div>
-    <div class="panel grow">
+    <div class="panel">
       <div class="panel-head"><span class="pt">报送材料要求</span></div>
       <div class="req"><div class="req-k">数据表</div><div class="req-v">行政区代码+名称+…数据表.xls</div></div>
       <div class="req"><div class="req-k">矢量数据</div><div class="req-v">行政区代码+名称+…矢量数据.gdb</div></div>
       <div class="req"><div class="req-k">其他说明</div><div class="req-v">行政区代码+名称+说明.pdf</div></div>
-      <div class="fill"></div>
+      <div class="hr"></div>
+      <div class="note">35 项检查 = 表 5 的 32 项 + 图属一致 3 项<br>得分 =（通过 + 0.5 × 警告）÷ 35 × 100</div>
     </div>
   </div>
   <div class="col mid">
     <div class="panel grow">
       <div class="panel-head"><span class="pt">目录结构与文件清单</span><span class="ph">材料完整性 1101 / 命名 1102 / 格式 1201</span></div>
-      <div class="scroll">
+      <div class="scroll empty file-scroll" id="fileScroll">
         <table class="tbl" id="fileTable">
-          <colgroup><col style="width:46%"><col style="width:14%"><col style="width:12%"><col style="width:12%"></colgroup>
+          <colgroup><col style="width:50%"><col style="width:18%"><col style="width:14%"><col style="width:18%"></colgroup>
           <thead><tr><th>名称</th><th>类型</th><th>大小</th><th>状态</th></tr></thead>
           <tbody></tbody>
         </table>
+        <div class="scroll-art">
+          <div class="next-step">
+            <div class="next-eyebrow">下一步 · 结构校验</div>
+            <div class="next-title">报送材料已载入</div>
+            <div class="next-desc">接下来对照 16 个规范字段，查看 3101—3803 的结构检查结果。</div>
+            <button type="button" class="btn ghost empty-cta" data-goto="1">前往结构校验<svg class="bi"><use href="#ic-arrow"/></svg></button>
+          </div>
+        </div>
+        <div class="empty-guide">
+          <div class="empty-badge"><svg class="empty-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-upload"/></svg></div>
+          <div class="empty-eyebrow">数据接入 · 报送前自检</div>
+          <div class="empty-title">还没有载入报送数据</div>
+          <div class="empty-desc">把报送目录压成 zip 后上传，材料清单、数据概览和评估结论会自动生成。</div>
+          <ol class="empty-steps">
+            <li><span class="step-no">01</span><b>上传报送目录</b><small>.gdb、数据表、说明 pdf 放在同一文件夹</small></li>
+            <li><span class="step-no">02</span><b>自动执行检查</b><small>材料、字段、代码、拓扑与图属一致</small></li>
+            <li><span class="step-no">03</span><b>查看评估结论</b><small>质量得分、主要问题与报告导出</small></li>
+          </ol>
+        </div>
       </div>
     </div>
     <div class="panel">
@@ -147,9 +175,9 @@
       <div class="sub-label">主要问题</div>
       <div class="scroll fill">
         <table class="tbl" id="issueTable">
-          <colgroup><col style="width:58px"><col></colgroup>
+          <colgroup><col style="width:64px"><col></colgroup>
           <thead><tr><th>编码</th><th>问题</th></tr></thead>
-          <tbody></tbody>
+          <tbody><tr class="tbl-empty-row"><td colspan="2">完成检查后显示主要问题</td></tr></tbody>
         </table>
       </div>
     </div>
@@ -177,18 +205,41 @@
       <div class="kv"><span class="k">属性值代码表</span><span class="v" id="codeTableCount">5 张 / 26 个取值</span></div>
       <div class="kv"><span class="k">坐标参考</span><span class="v">EPSG:4490（CGCS2000）</span></div>
       <div class="kv"><span class="k">面积口径</span><span class="v">椭球面积 / m²</span></div>
-      <div class="fill"></div>
+      <div class="hr"></div>
+      <div class="sub-label">检查项分组</div>
+      <div class="group-list">
+        <div class="group"><b>31xx</b><span>图层</span></div>
+        <div class="group"><b>32xx</b><span>字段</span></div>
+        <div class="group"><b>33xx</b><span>代码表</span></div>
+        <div class="group"><b>34xx</b><span>值域</span></div>
+        <div class="group"><b>35xx</b><span>唯一性</span></div>
+        <div class="group"><b>36xx</b><span>必填</span></div>
+        <div class="group"><b>37xx</b><span>行政区</span></div>
+        <div class="group"><b>38xx</b><span>图属一致</span></div>
+      </div>
     </div>
   </div>
   <div class="col mid">
     <div class="panel grow">
       <div class="panel-head"><span class="pt">字段对照</span><span class="ph">3201 ~ 3205</span></div>
-      <div class="scroll">
+      <div class="scroll empty" id="fieldScroll">
         <table class="tbl" id="fieldTable">
-          <colgroup><col style="width:22%"><col style="width:26%"><col style="width:12%"><col style="width:12%"><col style="width:10%"><col style="width:10%"></colgroup>
+          <colgroup><col style="width:22%"><col style="width:27%"><col style="width:13%"><col style="width:13%"><col style="width:10%"><col style="width:15%"></colgroup>
           <thead><tr><th>字段代码</th><th>字段名称</th><th>规范类型</th><th>实际类型</th><th>长度</th><th>结果</th></tr></thead>
           <tbody></tbody>
         </table>
+        <div class="empty-guide">
+          <div class="empty-badge"><svg class="empty-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-layers"/></svg></div>
+          <div class="empty-eyebrow">结构校验 · 规范对照</div>
+          <div class="empty-title">等待载入结构校验数据</div>
+          <div class="empty-desc">载入报送目录后，这里会显示 16 个规范字段的对照结果和 3101—3803 的结构检查。</div>
+          <ol class="empty-steps">
+            <li><span class="step-no">01</span><b>载入报送目录</b><small>在“数据接入”上传 zip 或选择本机目录</small></li>
+            <li><span class="step-no">02</span><b>生成字段对照</b><small>规范字段与实际字段逐项比对</small></li>
+            <li><span class="step-no">03</span><b>查看结构结果</b><small>图层、字段、代码、必填与图属一致性</small></li>
+          </ol>
+          <button type="button" class="btn ghost empty-cta" data-goto="0">前往数据接入<svg class="bi"><use href="#ic-arrow"/></svg></button>
+        </div>
       </div>
     </div>
     <div class="panel chart-panel">
@@ -201,9 +252,9 @@
       <div class="panel-head"><span class="pt">结构检查结果</span><span class="ph">3101 ~ 3803</span></div>
       <div class="scroll">
         <table class="tbl" id="structTable">
-          <colgroup><col style="width:14%"><col><col style="width:58px"></colgroup>
+          <colgroup><col style="width:16%"><col><col style="width:78px"></colgroup>
           <thead><tr><th>编码</th><th>检查内容</th><th>结果</th></tr></thead>
-          <tbody></tbody>
+          <tbody><tr class="tbl-empty-row"><td colspan="3">载入数据后显示结构检查结果</td></tr></tbody>
         </table>
       </div>
     </div>
@@ -224,9 +275,9 @@
       <div class="panel-head"><span class="pt">问题地块</span><span class="ph" id="parcelIssueHint"></span></div>
       <div class="scroll">
         <table class="tbl" id="parcelIssueTable">
-          <colgroup><col style="width:46px"><col><col style="width:70px"></colgroup>
+          <colgroup><col style="width:50px"><col><col style="width:84px"></colgroup>
           <thead><tr><th>序号</th><th>地块名称</th><th>问题</th></tr></thead>
-          <tbody></tbody>
+          <tbody><tr class="tbl-empty-row"><td colspan="3">载入数据后显示异常地块</td></tr></tbody>
         </table>
       </div>
     </div>
@@ -236,6 +287,19 @@
       <div class="panel-head"><span class="pt">地块示意图</span><span class="ph">面要素示意图</span></div>
       <div class="map-wrap">
         <canvas id="mapCanvas"></canvas>
+        <div class="map-empty" id="mapEmpty">
+          <div class="empty-guide map-guide">
+            <div class="empty-badge"><svg class="empty-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-parcel"/></svg></div>
+            <div class="empty-eyebrow">空间校验 · 几何拓扑</div>
+            <div class="empty-title">尚未载入矢量数据</div>
+            <div class="empty-desc">载入报送目录后，这里会按坐标绘制地块，并标出重叠、缝隙和碎面。</div>
+            <ol class="empty-steps">
+              <li><span class="step-no">01</span><b>载入数据</b><small>上传 zip 或选择本机目录</small></li>
+              <li><span class="step-no">02</span><b>自动拓扑检查</b><small>坐标系、重叠、缝隙与碎面</small></li>
+              <li><span class="step-no">03</span><b>查看地块详情</b><small>点选地块查看属性和问题</small></li>
+            </ol>
+          </div>
+        </div>
         <div class="map-tip" id="mapTip"></div>
         <div class="map-tools">
           <button class="map-btn" id="mapZoomIn" title="放大">＋</button>
@@ -262,9 +326,9 @@
       <div class="panel-head"><span class="pt">空间与拓扑检查结果</span><span class="ph">2101 ~ 4201</span></div>
       <div class="scroll">
         <table class="tbl" id="spaceTable">
-          <colgroup><col style="width:14%"><col><col style="width:58px"></colgroup>
+          <colgroup><col style="width:16%"><col><col style="width:78px"></colgroup>
           <thead><tr><th>编码</th><th>检查内容</th><th>结果</th></tr></thead>
-          <tbody></tbody>
+          <tbody><tr class="tbl-empty-row"><td colspan="3">载入数据后显示空间检查结果</td></tr></tbody>
         </table>
       </div>
       <div id="spaceExtra" class="hint-line"></div>
@@ -298,17 +362,48 @@
         <div class="stat s-info"><div class="stat-k">未执行</div><div class="stat-v"><span id="rSkip">—</span><span class="unit">项</span></div></div>
       </div>
       <div class="fill"></div>
+      <div class="rule-box">
+        <div class="rule-box-title">质量得分</div>
+        <div class="rule-formula">（通过项 + 0.5 × 警告项）÷ 检查项总数 × 100</div>
+        <div class="rule-desc">不通过项与未执行项计 0 分；未执行项仍计入检查项总数。35 项 = 表 5 的 32 项 + 图属一致 3 项。</div>
+      </div>
     </div>
   </div>
   <div class="col mid">
     <div class="panel grow">
-      <div class="panel-head"><span class="pt">检查项清单</span><span class="ph">全 35 项</span></div>
-      <div class="scroll">
+      <div class="panel-head"><span class="pt">检查项清单</span><span class="ph" id="reportCount">全 35 项</span></div>
+      <div class="filter-bar" id="reportFilter">
+        <div class="filter-chips" role="group" aria-label="按检查结果筛选">
+          <button type="button" class="chip active" data-status="all" aria-pressed="true">全部 <span class="chip-n" id="fnAll">0</span></button>
+          <button type="button" class="chip" data-status="pass" aria-pressed="false">通过 <span class="chip-n" id="fnPass">0</span></button>
+          <button type="button" class="chip" data-status="warn" aria-pressed="false">警告 <span class="chip-n" id="fnWarn">0</span></button>
+          <button type="button" class="chip" data-status="fail" aria-pressed="false">不通过 <span class="chip-n" id="fnFail">0</span></button>
+          <button type="button" class="chip" data-status="skip" aria-pressed="false">未执行 <span class="chip-n" id="fnSkip">0</span></button>
+        </div>
+        <div class="filter-search-wrap">
+          <svg class="bi filter-search-ico" aria-hidden="true"><use href="#ic-search"/></svg>
+          <input type="search" class="filter-search" id="reportSearch" placeholder="搜索编码、分类或内容" autocomplete="off">
+        </div>
+      </div>
+      <div class="scroll empty" id="reportScroll">
         <table class="tbl" id="reportTable">
-          <colgroup><col style="width:8%"><col style="width:14%"><col style="width:34%"><col style="width:9%"><col></colgroup>
+          <colgroup><col style="width:7%"><col style="width:16%"><col style="width:33%"><col style="width:9%"><col></colgroup>
           <thead><tr><th>编码</th><th>检查分类</th><th>检查内容</th><th>结果</th><th>说明</th></tr></thead>
           <tbody></tbody>
         </table>
+        <div class="filter-empty" id="reportFilterEmpty">没有符合条件的检查项</div>
+        <div class="empty-guide">
+          <div class="empty-badge"><svg class="empty-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-filecheck"/></svg></div>
+          <div class="empty-eyebrow">评估报告 · 检查明细</div>
+          <div class="empty-title">评估报告尚未生成</div>
+          <div class="empty-desc">完成一次检查后，这里会列出 35 项检查明细、质量得分和导出入口。</div>
+          <ol class="empty-steps">
+            <li><span class="step-no">01</span><b>完成数据检查</b><small>在“数据接入”载入报送目录</small></li>
+            <li><span class="step-no">02</span><b>查看检查明细</b><small>35 项结果、问题说明与质量得分</small></li>
+            <li><span class="step-no">03</span><b>导出评估记录</b><small>Excel 记录、TXT 报告与摘要复制</small></li>
+          </ol>
+          <button type="button" class="btn ghost empty-cta" data-goto="0">前往数据接入<svg class="bi"><use href="#ic-arrow"/></svg></button>
+        </div>
       </div>
     </div>
   </div>
